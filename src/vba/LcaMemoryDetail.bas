@@ -30,7 +30,7 @@ Public Sub ConstruirMemoriaDetalle()
     Dim ws As Worksheet, area As Range, cx As Double, cy As Double, radius As Double, i As Long
     Dim a As Double, fx As Double, fy As Double, s As Shape, p As Long, o As Long
     Dim left0 As Double, top0 As Double, cellW As Double, labelW As Double
-    Set ws = LcaSheet(True)
+    Set ws = LcaHome("P08D_", True)
     ClearArea ws
 
     ' CLOCK in J12:S28 of the P08 block.

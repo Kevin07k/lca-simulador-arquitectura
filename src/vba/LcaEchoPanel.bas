@@ -44,7 +44,7 @@ Public Sub ConstruirPanelEco()
     Dim ws As Worksheet, i As Long, prev As Boolean, rules As Variant
     prev = Application.ScreenUpdating
     Application.ScreenUpdating = False
-    Set ws = LcaSheet(True)
+    Set ws = LcaHome("P16_", True)
     LcaPrepareBand ws, ROW_BASE, BAND_ROWS, "P16_", COL_BASE
     LcaRowHeight ws.Rows(RA("1:" & CStr(BAND_ROWS))), 20
     With ws.Range(RA("A1:T" & CStr(BAND_ROWS)))

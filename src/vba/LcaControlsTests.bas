@@ -46,14 +46,14 @@ Public Sub VerificarControlesP18()
     Check InStr(ws.Range(LcaShift("M2", LCA_BASE_MACHINE, LCA_COL_MACHINE)).Value, "Kevin") > 0 And _
           InStr(ws.Range(LcaShift("M2", LCA_BASE_MACHINE, LCA_COL_MACHINE)).Value, "Javier") > 0, "B: team identity on the machine bar"
     Check ws.Range(LcaShift("B7", LCA_BASE_MACHINE, LCA_COL_MACHINE)).Validation.Type = xlValidateList, "B: program selector is a list"
-    Check HasShape(ws, "NAVM_0") And HasShape(ws, "P12_nav_0"), "B: navigation to every block (MAQUINA buttons and bar)"
+    Check HasShape(LcaHome("P04_", False), "NAVM_0") And HasShape(ws, "P12_nav_0"), "B: navigation to every block (MAQUINA buttons and bar)"
 
     ' --- C: LOAD from the selector, sync after the action ----------------------------------------------
     FlowSetSpeed 0
     MaquinaElegirPrograma 1
     MaquinaCargarPrograma
     Check MaquinaProgramaElegido() = LcaProgramaNombre(1) And LcaProgramaActual() = 1 And ExecSteps() = 0, "C: CARGAR loads the chosen program"
-    Check LcaUltimaSincronizacionErrores() = 0 And LcaVistasSincronizadas() = 17, "C: 17 views refreshed without errors"
+    Check LcaUltimaSincronizacionErrores() = 0 And LcaVistasSincronizadas() = 18, "C: 18 views refreshed without errors"
     Check LcaVistasCoherentes(), "C: every view shows the reset machine"
     MaquinaPaso
     Check ExecSteps() = 1 And LcaVistasCoherentes(), "C: PASO runs one instruction and every view follows"
