@@ -22,7 +22,7 @@ Private Const BIT_W As Double = 34
 
 Public Sub ConstruirMmuDetalle()
     Dim ws As Worksheet, x0 As Double, y0 As Double, i As Long, s As Shape
-    Set ws = LcaSheet(True)
+    Set ws = LcaHome("P07D_", True)
     For i = ws.Shapes.Count To 1 Step -1
         If Left$(ws.Shapes(i).Name, 5) = "P07D_" Then ws.Shapes(i).Delete
     Next i

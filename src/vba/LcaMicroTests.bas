@@ -146,7 +146,7 @@ Public Sub VerificarMicropalabraP05B()
     If MicroPanelConstruido() Then
         MicroPanelRefrescar
         MicroPanelSeleccionar 5
-        Set ws = LcaSheet(False)
+        Set ws = LcaHome("P05B_", False)
         Check CLng(ws.Cells(LCA_BASE_MICRO + 14, LCA_COL_MICRO + 3 + MIC_EN_ALU).Value) = 1 And _
               CLng(ws.Cells(LCA_BASE_MICRO + 14, LCA_COL_MICRO + 3 + MIC_EN_PC).Value) = 0, "E: band shows En_ALU = 1 and En_PC = 0 at T6"
         Check CStr(ws.Cells(LCA_BASE_MICRO + 26, LCA_COL_MICRO + 3 + MIC_EN_ALU).Value) = "1 CONDUCE" And _

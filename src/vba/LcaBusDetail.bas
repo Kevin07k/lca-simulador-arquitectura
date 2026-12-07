@@ -27,7 +27,7 @@ Private mSX As Double
 
 Public Sub ConstruirBusDetalle()
     Dim ws As Worksheet, devices As Variant, i As Long, x As Double, labels As Variant, b As Long
-    Set ws = LcaSheet(True)
+    Set ws = LcaHome("P05D_", True)
     ClearArea ws
     ws.Range(RA("B" & CStr(FIRST_ROW) & ":S" & CStr(FIRST_ROW))).Merge
     With ws.Range(RA("B" & CStr(FIRST_ROW)))

@@ -16,7 +16,7 @@ Build a Microsoft Excel simulator with VBA macros that shows a complete single-c
 
 ## Status
 
-Version 1.0: every part is integrated. The workbook has two sheets: **LCA** (the whole simulator in a block dashboard, [band map](workbook/README.md)) and **Logs**. `VerificarTodo` (Alt+F8, or the **VERIFICAR TODO** cover button) runs all 17 suites and must show `ALL PASS`; `scripts\Test-Workbook.ps1` does the same headless.
+Version 1.0: every part is integrated. The workbook has **LCA** (cover and whole machine, [band map](workbook/README.md)), eight [sheets per video](#sheets-per-video) and **Logs**. `VerificarTodo` (Alt+F8, or the **VERIFICAR TODO** cover button) runs all 18 suites and must show `ALL PASS`; `scripts\Test-Workbook.ps1` does the same headless.
 
 | Part | Content | Guide |
 | --- | --- | --- |
@@ -65,6 +65,27 @@ flowchart LR
 **Memory.** 512 B virtual (16 pages of 32 B, VPN 0–15) and 256 B physical (8 frames of 32 B, PFN 0–7). Seven frames (PFN 0–6) hold the 15 code and data pages and are replaced with **CLOCK**, an LRU approximation using a reference bit, which writes the victim back to swap when it is modified (*dirty*). The eighth frame (PFN 7) is the I/O space: keyboard queue at E0–E7h and LCD video at E8–EFh, so the keyboard and screen use 8 real RAM bytes. VPN 15 is the I/O page and is never replaced. Caches use 4-byte lines and direct mapping: L1I 2 lines (8 B), L1D 2 lines (8 B) and L2 8 lines (32 B).
 
 **Control micro-word.** On every clock micro-step the control unit emits 25 signals: **Enable** `En_PC En_MDR En_IR En_AX En_BX En_CX En_DX En_ALU En_MEM En_KBD`; **Load** `Ld_PC Ld_MAR Ld_MDR Ld_IR Ld_AX Ld_BX Ld_CX Ld_DX Ld_A Ld_FLG Ld_LCD`; **Control** `Mem_R Mem_W IO Inc_PC`. Physical rule: on each micro-step **one** tri-state buffer drives the bus and the other nine are in **High-Z**; with no `En_*` the bus floats. The **MICRO-PALABRA** block lights which buffers conduct and which are in High-Z, and `VerificarMicropalabraP05B` checks it. Details in [P05b](docs/P05B_MICROWORD.md).
+
+## Sheets per video
+
+One sheet for each video pair of the exam. Sheets 1 to 6 read and change **the same machine** as the LCA sheet: what is done on one shows on the others (the **shared machine** strip at the bottom). Each has its own example.
+
+| Sheet | Content | Example |
+| --- | --- | --- |
+| 1 Procesador | Registers as bits, ALU, flags, memory and LCD | Sum 5+4+3+2+1 |
+| 2 Buses | Tri-state buffers and the 25 signals per micro-step | `ADD` and `OUT` |
+| 3 Cache | L1I, L1D and L2 lines, hits and misses | Loop re-reading `[100h]` |
+| 4 Memoria Virtual | 16 pages, 8 frames, CLOCK and swap | MEMORIA program |
+| 5 Teclado y LCD | Keyboard, circular queue and 8x1 LCD | ECO program |
+| 6 Programas | **Create, save, edit, delete and run** (up to 12, stored in the workbook) | Catalogue |
+| 7 Kanban y Git | Cards that advance as the other sheets are used, and branches | Commit tree |
+| 8 Cuantica | Bell state, 1024 shots and result on the LCD | H + CNOT |
+
+The detailed blocks that used to be all on **LCA** are now **below the drawing** of their sheet (**DETALLE** button): 1 = P04 and P15; 2 = P05, P06 and P05b; 3 = P09 and P10; 4 = P07, P08 and P17; 5 = P13, P14 and P16; 6 = P11. **LCA** keeps the cover and the whole machine (P12).
+
+On sheets 3 and 4, **PASO A PASO** walks each instruction stage by stage (page table, fault, load, cache and result).
+
+Sheet 8 is an educational VBA simulation; it does not replace the Qiskit script. `VerificarTodo` now runs 18 suites.
 
 ## ISA table
 
