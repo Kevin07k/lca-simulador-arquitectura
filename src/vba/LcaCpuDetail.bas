@@ -20,7 +20,7 @@ Private Const EDGE As Long = 5587251         ' RGB(51, 65, 85)
 Public Sub ConstruirCpuDetalle()
     Dim ws As Worksheet, r As Long, b As Long, x0 As Double, y0 As Double, s As Shape
     Dim names As Variant, colors As Variant, co As ChartObject, area As Range, i As Long
-    Set ws = LcaSheet(True)
+    Set ws = LcaHome("P04D_", True)
     ClearArea ws
     LcaRowHeight ws.Rows(LcaShift(CStr(FIRST_ROW) & ":" & CStr(LAST_ROW), ROW_BASE, COL_BASE)), 20
     With ws.Range(RA("A" & CStr(FIRST_ROW) & ":T" & CStr(LAST_ROW)))

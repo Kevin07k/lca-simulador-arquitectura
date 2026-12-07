@@ -50,7 +50,7 @@ Public Sub ConstruirPanelAritmetica()
     Dim ws As Worksheet, i As Long, tr As Long, prev As Boolean, k As Long
     prev = Application.ScreenUpdating
     Application.ScreenUpdating = False
-    Set ws = LcaSheet(True)
+    Set ws = LcaHome("P15_", True)
     LcaPrepareBand ws, ROW_BASE, BAND_ROWS, "P15_", COL_BASE
     LcaRowHeight ws.Rows(RA("1:" & CStr(BAND_ROWS))), 18
     With ws.Range(RA("A1:T" & CStr(BAND_ROWS)))

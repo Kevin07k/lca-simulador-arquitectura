@@ -150,7 +150,7 @@ Public Function LcaSincronizar(Optional ByVal skipMachine As Boolean = False) As
     views = Array("MaquinaRefrescar", "PanelActualizar", "BusPanelActualizar", "BusDetalleActualizar", _
                   "MmuPanelRefresh", "MmuDetalleActualizar", "PagerPanelRefresh", "MemoriaDetalleActualizar", _
                   "CachePanelActualizar", "CachePathPanelRefresh", "TecladoPanelActualizar", "LcdPanelActualizar", _
-                  "ArithPanelRefrescar", "EcoPanelRefrescar", "MemPanelRefrescar", "MicroPanelRefrescar", "LogsActualizar")
+                  "ArithPanelRefrescar", "EcoPanelRefrescar", "MemPanelRefrescar", "MicroPanelRefrescar", "LogsActualizar", "VideoActualizar")
     For i = 0 To UBound(views)
         If Not (skipMachine And i = 0) Then
             On Error Resume Next
@@ -182,7 +182,7 @@ End Function
 ' PC, LCD band = RAM, the demo blocks agree with RAM, and the newest Logs line is the newest trace line.
 ' Blocks that are not built are not checked.
 Public Function LcaVistasCoherentes() As Boolean
-    Dim ws As Worksheet, i As Long, v As Long, t As String, s As Shape
+    Dim ws As Worksheet, i As Long, v As Long, t As String, s As Shape, home As Worksheet
     Set ws = LcaSheet(False)
     If ws Is Nothing Then
         LcaVistasCoherentes = True
@@ -195,20 +195,24 @@ Public Function LcaVistasCoherentes() As Boolean
             t = s.TextFrame2.TextRange.Text
             If InStr(t, AsmHex2(v)) = 0 Then Exit Function
         End If
-        If Len(CStr(ws.Cells(LCA_BASE_CPU + 9, LCA_COL_CPU + 2 + i * 4).Value)) > 0 Then
-            If CLng(ws.Cells(LCA_BASE_CPU + 9, LCA_COL_CPU + 2 + i * 4).Value) <> v Then Exit Function
+        Set home = LcaHome("P04_", False)
+        If Not home Is Nothing Then
+            If Len(CStr(home.Cells(LCA_BASE_CPU + 9, LCA_COL_CPU + 2 + i * 4).Value)) > 0 Then
+                If CLng(home.Cells(LCA_BASE_CPU + 9, LCA_COL_CPU + 2 + i * 4).Value) <> v Then Exit Function
+            End If
         End If
     Next i
-    If Not FindShape(ws, "P07_MmuPanelReset") Is Nothing Then
+    Set home = LcaBand("P07_MmuPanelReset", False)
+    If Not home Is Nothing Then
         For i = 0 To 15
-            If CLng(ws.Cells(LCA_BASE_MMU + 13 + i, LCA_COL_MMU + 4).Value) <> Abs(CLng(MmuPage(i).Present)) Then Exit Function
+            If CLng(home.Cells(LCA_BASE_MMU + 13 + i, LCA_COL_MMU + 4).Value) <> Abs(CLng(MmuPage(i).Present)) Then Exit Function
         Next i
     End If
     Set s = FindShape(ws, "P12_pc")
     If Not s Is Nothing Then
         If InStr(s.TextFrame2.TextRange.Text, AsmHex3(CpuSnapshot().PC)) = 0 Then Exit Function
     End If
-    If Not FindShape(ws, "P14_LcdPanelReset") Is Nothing Then
+    If Not LcaBand("P14_LcdPanelReset", False) Is Nothing Then
         If Not LcdPanelCoherente() Then Exit Function
     End If
     If EchoLoaded() And EcoPanelConstruido() Then
@@ -234,8 +238,5 @@ Private Function FindShape(ByVal ws As Worksheet, ByVal name As String) As Shape
 End Function
 
 Private Function ArithPanelBuilt() As Boolean
-    Dim ws As Worksheet
-    Set ws = LcaSheet(False)
-    If ws Is Nothing Then Exit Function
-    ArithPanelBuilt = Not FindShape(ws, "P15_btn_ArithPaso") Is Nothing
+    ArithPanelBuilt = Not LcaBand("P15_btn_ArithPaso", False) Is Nothing
 End Function

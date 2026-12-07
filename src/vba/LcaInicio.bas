@@ -41,7 +41,7 @@ Public Function LcaVerificarTodoTexto() As String
     suites = Array("VerificarCpuAlu", "VerificarBusesP05", "VerificarMicropalabraP05B", "VerificarRamP06", "VerificarMmuP07", _
                    "VerificarPagerP08", "VerificarCachesP09", "VerificarCachePaginacionP10", _
                    "VerificarEnsambladorP11", "VerificarCicloP12", "VerificarTecladoP13", "VerificarLcdP14", _
-                   "VerificarDemoAritmeticaP15", "VerificarEcoP16", "VerificarMemoriaP17", "VerificarControlesP18", "VerificarInterfazUI")
+                   "VerificarDemoAritmeticaP15", "VerificarEcoP16", "VerificarMemoriaP17", "VerificarControlesP18", "VerificarInterfazUI", "VerificarHojasVideo")
     allOk = True
     mSilent = True
     For i = LBound(suites) To UBound(suites)

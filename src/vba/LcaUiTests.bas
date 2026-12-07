@@ -30,21 +30,19 @@ Public Sub VerificarInterfazUI()
     For Each sh In ThisWorkbook.Worksheets
         names = names & sh.Name & ";"
     Next sh
-    Check names = "LCA;Logs;", "B: the workbook has only the LCA and Logs sheets (got " & names & ")"
+    Check names = "LCA;1 Procesador;2 Buses;3 Cache;4 Memoria Virtual;5 Teclado y LCD;6 Programas;7 Kanban y Git;8 Cuantica;Logs;", "B: LCA, the eight video sheets and Logs (got " & names & ")"
     markers = Array("P00_tile0", "P12_btn_MaquinaPaso", "P04_LcaIrDiagrama", "P04D_name0", "D_Chip", "P05_BusDemoReset", _
                     "P05D_bus_ext", "P07_MmuPanelReset", "P07D_pte", "P08_PagerDemoReset", "P08D_hub", _
                     "P09_CacheDemoReset", "P09_chart", "P10_CachePathDemoReset", "P11_EditorEnsamblar", _
                     "P13_TecladoReset", "P14_LcdPanelReset", "P12_chart", "P04D_chart", "LOGO_LCA", "P15_btn_ArithPaso", "P15_chart", "P15_tank3", "P16_btn_EcoPaso", "P16_btn_EcoDemoOcho", "P05B_MicroSiguiente", "P17_btn_MemPaso", "P17_fr6")
     For i = 0 To UBound(markers)
-        Check HasShape(ws, CStr(markers(i))), "B: block element " & CStr(markers(i)) & " present"
+        Check HasShape(LcaHome(CStr(markers(i)), False), CStr(markers(i))), "B: block element " & CStr(markers(i)) & " present"
     Next i
-    blocks = Array(Array(LCA_BASE_COVER, LCA_COL_COVER), Array(LCA_BASE_MACHINE, LCA_COL_MACHINE), _
-                   Array(LCA_BASE_EDITOR, LCA_COL_EDITOR), Array(LCA_BASE_KEYBOARD, LCA_COL_KEYBOARD), _
-                   Array(LCA_BASE_MMU, LCA_COL_MMU), Array(LCA_BASE_CACHE, LCA_COL_CACHE), Array(LCA_BASE_ARITH, LCA_COL_ARITH), _
-                   Array(LCA_BASE_ECHO, LCA_COL_ECHO), _
-                   Array(LCA_BASE_MEM, LCA_COL_MEM))
+    blocks = Array(Array("P00_", LCA_BASE_COVER), Array("P12_", LCA_BASE_MACHINE), Array("P11_", LCA_BASE_EDITOR), _
+                   Array("P13_", LCA_BASE_KEYBOARD), Array("P07_", LCA_BASE_MMU), Array("P09_", LCA_BASE_CACHE), _
+                   Array("P15_", LCA_BASE_ARITH), Array("P16_", LCA_BASE_ECHO), Array("P17_", LCA_BASE_MEM))
     For i = 0 To UBound(blocks)
-        Check ws.Cells(CLng(blocks(i)(0)) + 1, CLng(blocks(i)(1)) + 1).Interior.Color = RGB(15, 23, 42), _
+        Check LcaHome(CStr(blocks(i)(0)), False).Cells(CLng(blocks(i)(1)) + 1, 1).Interior.Color = RGB(15, 23, 42), _
               "B: dark background at the origin of block " & CStr(i)
     Next i
 
@@ -73,7 +71,8 @@ Public Sub VerificarInterfazUI()
     failure = failure + Err.Number: Err.Clear
     On Error GoTo failed
     Check failure = 0, "C: machine, CPU, memory, bus, MMU views and Logs refresh without errors"
-    Check ws.Shapes("P04D_bit00").TextFrame2.TextRange.Text = "0" And ws.Shapes("P04D_bit07").TextFrame2.TextRange.Text = "1", _
+    Set sh = LcaHome("P04D_", False)
+    Check sh.Shapes("P04D_bit00").TextFrame2.TextRange.Text = "0" And sh.Shapes("P04D_bit07").TextFrame2.TextRange.Text = "1", _
           "C: AX = 0Fh drawn as bits 0000 1111"
     Check InStr(ws.Shapes("P12_kpi0").TextFrame2.TextRange.Text, "20") > 0, "C: indicator shows 20 instructions"
     If Not LogsSheet(False) Is Nothing Then
@@ -81,7 +80,7 @@ Public Sub VerificarInterfazUI()
     End If
     ExecReset
     LcaReport "UI PASS: " & CStr(mChecks) & " comprobaciones / assertions." & vbCrLf & _
-              "Cuadricula de bloques, hojas LCA + Logs, elementos de cada bloque y refresco de las vistas verificados.", True
+              "Bloques repartidos por hoja (LCA, 1 a 8, Logs), elementos de cada bloque y refresco de las vistas verificados.", True
     Exit Sub
 failed:
     LcaReport "UI FAIL after " & CStr(mChecks) & " checks: " & Err.Description, False

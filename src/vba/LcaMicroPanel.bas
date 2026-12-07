@@ -17,7 +17,7 @@ Private Const C_OFF_TXT As Long = 9139300      ' RGB(100, 116, 139)
 
 Public Sub ConstruirPanelMicro()
     Dim ws As Worksheet, i As Long, v As Variant
-    Set ws = LcaSheet(True)
+    Set ws = LcaHome("P05B_", True)
     LcaPrepareBand ws, ROW_BASE, BAND_ROWS, "P05B_", COL_BASE
     LcaRowHeight ws.Rows(RA("1:48")), 23
     ws.Range(RA("A1:T48")).Interior.Color = RGB(15, 23, 42)
@@ -109,7 +109,7 @@ Public Sub MostrarPanelMicro()
     If LcaBand("P05B_MicroSiguiente", False) Is Nothing Then
         ConstruirPanelMicro
     Else
-        LcaGoto LcaSheet(True), ROW_BASE, COL_BASE
+        LcaGoto LcaHome("P05B_", True), ROW_BASE, COL_BASE
         MicroPanelRefrescar
     End If
 End Sub

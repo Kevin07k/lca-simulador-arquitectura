@@ -16,7 +16,7 @@ Construir un simulador en Microsoft Excel con macros VBA que muestre un computad
 
 ## Estado
 
-Versión 1.0: todas las partes están integradas. El libro tiene dos hojas: **LCA** (todo el simulador en un tablero de bloques, [mapa de bandas](workbook/README.md)) y **Logs**. `VerificarTodo` (Alt+F8, o el botón **VERIFICAR TODO** de la portada) ejecuta las 17 suites y debe mostrar `ALL PASS`; `scripts\Test-Workbook.ps1` hace lo mismo sin interfaz.
+Versión 1.0: todas las partes están integradas. El libro tiene la hoja **LCA** (todo el simulador en un tablero de bloques, [mapa de bandas](workbook/README.md)), ocho **hojas por video** y **Logs**. `VerificarTodo` (Alt+F8, o el botón **VERIFICAR TODO** de la portada) ejecuta las 18 suites y debe mostrar `ALL PASS`; `scripts\Test-Workbook.ps1` hace lo mismo sin interfaz.
 
 | Parte | Contenido | Guía |
 | --- | --- | --- |
@@ -65,6 +65,27 @@ flowchart LR
 **Memoria.** Virtual de 512 B (16 páginas de 32 B, VPN 0–15) y física de 256 B (8 marcos de 32 B, PFN 0–7). Siete marcos (PFN 0–6) reciben las 15 páginas de código y datos y se reemplazan con **CLOCK**, una aproximación de LRU con bit de referencia, que guarda la víctima en el swap si está modificada (*dirty*). El octavo marco (PFN 7) es el espacio de E/S: cola del teclado en E0–E7h y video del LCD en E8–EFh, de modo que el teclado y la pantalla ocupan 8 bytes reales de la RAM. La VPN 15 es la página de E/S y no se reemplaza. Las cachés usan líneas de 4 bytes y mapeo directo: L1I 2 líneas (8 B), L1D 2 líneas (8 B) y L2 8 líneas (32 B).
 
 **Micro-palabra de control.** En cada micro-paso del reloj la unidad de control emite 25 señales: **Enable** `En_PC En_MDR En_IR En_AX En_BX En_CX En_DX En_ALU En_MEM En_KBD`; **Load** `Ld_PC Ld_MAR Ld_MDR Ld_IR Ld_AX Ld_BX Ld_CX Ld_DX Ld_A Ld_FLG Ld_LCD`; **Control** `Mem_R Mem_W IO Inc_PC`. Regla física: en cada micro-paso conduce **un solo** buffer tri-estado y los otros nueve están en **High-Z**; sin ningún `En_*` el bus flota. El bloque **MICRO-PALABRA** de la hoja ilumina qué buffers conducen y cuáles están en High-Z, y `VerificarMicropalabraP05B` lo comprueba. Detalle en [P05b](docs/P05B_MICROWORD.md).
+
+## Hojas por video
+
+Una hoja por cada par de videos del examen. Las hojas 1 a 6 leen y modifican **la misma máquina** que la hoja LCA: lo que se hace en una se ve en las demás (la franja **MÁQUINA COMPARTIDA** al pie). Cada una tiene su propio ejemplo.
+
+| Hoja | Contenido | Ejemplo |
+| --- | --- | --- |
+| 1 Procesador | Registros en bits, ALU, banderas, memoria y LCD | Suma 5+4+3+2+1 |
+| 2 Buses | Buffers tri-estado y las 25 señales por micro-paso | `ADD` y `OUT` |
+| 3 Cache | Líneas L1I, L1D y L2, aciertos y fallos | Bucle que relee `[100h]` |
+| 4 Memoria Virtual | 16 páginas, 8 marcos, CLOCK y swap | Programa MEMORIA |
+| 5 Teclado y LCD | Teclado, cola circular y LCD 8x1 | Programa ECO |
+| 6 Programas | **Crear, guardar, editar, borrar y ejecutar** (hasta 12, se guardan en el libro) | Catálogo |
+| 7 Kanban y Git | Tarjetas que avanzan al usar las otras hojas y ramas | Árbol de commits |
+| 8 Cuantica | Estado de Bell, 1024 mediciones y resultado en el LCD | H + CNOT |
+
+Los bloques detallados que antes estaban todos en **LCA** ahora están **debajo del dibujo** de su hoja (botón **DETALLE**): 1 = P04 y P15; 2 = P05, P06 y P05b; 3 = P09 y P10; 4 = P07, P08 y P17; 5 = P13, P14 y P16; 6 = P11. **LCA** conserva la portada y la máquina completa (P12).
+
+En las hojas 3 y 4, **PASO A PASO** recorre cada instrucción etapa por etapa (tabla de páginas, fallo, carga, cache y resultado).
+
+La hoja 8 es una simulación educativa en VBA; no sustituye al script de Qiskit.
 
 ## Tabla de la ISA
 
