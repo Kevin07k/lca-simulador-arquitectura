@@ -307,12 +307,12 @@ Public Sub VdConstruir3()
     Call VdBox(ws, "V_h1", 196, 320, 236, 22, "L1D  datos (8 B)", VC_LINE, VC_INK, 10)
     Call VdBox(ws, "V_h2", 468, 106, 270, 22, "L2  unificada (32 B)", VC_LINE, VC_INK, 10)
     Call VdBox(ws, "V_h3", 748, 106, 118, 22, "RAM 8 marcos", VC_LINE, VC_INK, 10, "VdIr4")
-    For i = 0 To 1
-        VdRelieve VdBox(ws, "V_l0_" & CStr(i), 196, 134 + i * 54, 236, 48, "", VC_PANEL, VC_INK, 10)
-        VdRelieve VdBox(ws, "V_l1_" & CStr(i), 196, 348 + i * 54, 236, 48, "", VC_PANEL, VC_INK, 10)
+    VdRelieve VdBox(ws, "V_l0_0", 196, 134, 236, 102, "", VC_PANEL, VC_INK, 10)
+    VdRelieve VdBox(ws, "V_l1_0", 196, 348, 236, 102, "", VC_PANEL, VC_INK, 10)
+    For i = 0 To 3
+        Call VdBox(ws, "V_l2_" & CStr(i), 468, 134 + i * 92, 270, 86, "", VC_PANEL, VC_INK, 10)
     Next i
     For i = 0 To 7
-        Call VdBox(ws, "V_l2_" & CStr(i), 468, 134 + i * 46, 270, 42, "", VC_PANEL, VC_INK, 9)
         Call VdBox(ws, "V_fr" & CStr(i), 748, 134 + i * 46, 118, 42, "", VC_PANEL, VC_INK, 9)
     Next i
     For i = 0 To 2
@@ -331,7 +331,8 @@ Private Function CacheText(ByVal level As Long, ByVal idx As Long) As String
     End If
     n = CacheLineCount(level)
     base = (CacheLineTag(level, idx) * n + idx) * LCA_CACHE_LINE_BYTES
-    For k = 0 To 3
+    For k = 0 To LCA_CACHE_LINE_BYTES - 1
+        If k = 4 Then bytes = bytes & vbCr
         bytes = bytes & " " & AsmHex2(CacheLineByte(level, idx, k))
     Next k
     CacheText = "linea " & CStr(idx) & ": PA " & AsmHex2(base) & vbCr & bytes
@@ -341,12 +342,10 @@ Public Sub VdRefrescar3(ByVal ws As Worksheet)
     Dim i As Long, level As Long, total As Long, rate As Double, owner As Long, text As String
     VdSet ws, "V_cpu", "CPU" & vbCr & "PC " & AsmHex3(CpuSnapshot().PC) & vbCr & "AX " & AsmHex2(CpuReadRegister(0)) & vbCr & _
           "BX " & AsmHex2(CpuReadRegister(1)) & vbCr & "CX " & AsmHex2(CpuReadRegister(2)), VC_PCB, VC_INK
-    For i = 0 To 1
-        VdSet ws, "V_l0_" & CStr(i), CacheText(LCA_CACHE_L1I, i), IIf(CacheLineValid(LCA_CACHE_L1I, i), VC_LINE, VC_PANEL), VC_INK
-        VdSet ws, "V_l1_" & CStr(i), CacheText(LCA_CACHE_L1D, i), IIf(CacheLineValid(LCA_CACHE_L1D, i), VC_LINE, VC_PANEL), VC_INK
-    Next i
+    VdSet ws, "V_l0_0", CacheText(LCA_CACHE_L1I, 0), IIf(CacheLineValid(LCA_CACHE_L1I, 0), VC_LINE, VC_PANEL), VC_INK
+    VdSet ws, "V_l1_0", CacheText(LCA_CACHE_L1D, 0), IIf(CacheLineValid(LCA_CACHE_L1D, 0), VC_LINE, VC_PANEL), VC_INK
     For i = 0 To 7
-        VdSet ws, "V_l2_" & CStr(i), CacheText(LCA_CACHE_L2, i), IIf(CacheLineValid(LCA_CACHE_L2, i), VC_LINE, VC_PANEL), VC_INK
+        If i < 4 Then VdSet ws, "V_l2_" & CStr(i), CacheText(LCA_CACHE_L2, i), IIf(CacheLineValid(LCA_CACHE_L2, i), VC_LINE, VC_PANEL), VC_INK
         If i = 7 Then
             text = "PFN 7: E/S" & vbCr & "teclado y LCD"
         Else
@@ -363,15 +362,15 @@ Public Sub VdRefrescar3(ByVal ws As Worksheet)
     Next level
     VdSet ws, "V_event", "Ultimo evento: " & CacheLastEvent(), VC_PANEL, VC_AM
     For i = 0 To 7
-        If i < 2 Then
+        If i < 1 Then
             VdGuiaMarcar ws, "V_l0_" & CStr(i), i = VdGuiaLinea(LCA_CACHE_L1I)
             VdGuiaMarcar ws, "V_l1_" & CStr(i), i = VdGuiaLinea(LCA_CACHE_L1D)
         End If
-        VdGuiaMarcar ws, "V_l2_" & CStr(i), i = VdGuiaLinea(LCA_CACHE_L2)
+        If i < 4 Then VdGuiaMarcar ws, "V_l2_" & CStr(i), i = VdGuiaLinea(LCA_CACHE_L2)
         VdGuiaMarcar ws, "V_fr" & CStr(i), i = VdGuiaPfn()
     Next i
     VdGuiaPintar ws
-    VdInfo ws, "La primera lectura falla (MISS) y trae una linea de 4 bytes; las siguientes aciertan (HIT): localidad temporal y espacial."
+    VdInfo ws, "La primera lectura falla (MISS) y trae una linea de 8 bytes; las siguientes aciertan (HIT): localidad temporal y espacial."
 End Sub
 
 Public Sub Vd3Cargar()

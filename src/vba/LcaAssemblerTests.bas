@@ -147,6 +147,8 @@ Public Sub VerificarEnsambladorP11()
     Check LoaderImageByte(0) = &H10 And LoaderImageByte(1) = 1 And LoaderImageByte(2) = &H2A, "E: image replaced"
     Check LoaderImageByte(8) = 1 And LoaderInstructionCount() = 2, "E: new HLT fill"
 
+    CheckIndirect
+
     LcaReport "P11 PASS: " & CStr(mChecks) & " comprobaciones / assertions." & vbCrLf & _
               "Codificacion, errores con linea/columna, limites y contrato del cargador verificados.", True
     Exit Sub
@@ -165,6 +167,18 @@ Private Function ErrorAt(ByVal lineNo As Long) As Long
     Next i
     If found > 1 Then ErrorAt = -1
 End Function
+
+' LD R,[BX] / ST [BX],R (14h / 15h) and the MOV aliases of LD / ST.
+Private Sub CheckIndirect()
+    Dim expected As Variant, i As Long
+    Check AsmAssembleText(Join(Array("LD AX, [BX]", "ST [ bx ], DX", "MOV CX, [BX]", "MOV [104h], BX", "MOV DX, [104h]"), vbLf)), "I: indirect forms assemble"
+    expected = Array(&H14, 0, 0, 0, &H15, 3, 0, 0, &H14, 2, 0, 0, &H13, 1, 4, 1, &H12, 3, 4, 1)
+    For i = 0 To 19
+        Check AsmByte(i) = expected(i), "I: encoding byte " & CStr(i)
+    Next i
+    Check AsmDisassemble(&H14, 0, 0, 0) = "LD AX, [BX]" And AsmDisassemble(&H15, 3, 0, 0) = "ST [BX], DX", "I: disassembly"
+    Check Not AsmAssembleText("LD AX, [CX]"), "I: only BX is a base register"
+End Sub
 
 Private Sub Check(ByVal condition As Boolean, ByVal message As String)
     mChecks = mChecks + 1

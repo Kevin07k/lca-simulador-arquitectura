@@ -64,7 +64,7 @@ Public Function LcaVerificarTodoTexto() As String
     On Error Resume Next
     LogsGuardarPruebas LcaVerificarTodoTexto
     PortadaEstado IIf(allOk, "VerificarTodo: ALL PASS", "VerificarTodo: SOME FAIL") & "  (" & CStr(UBound(suites) + 1) & _
-                  " suites, P04-P18)   " & Format$(Now, "yyyy-mm-dd hh:nn")
+                  " suites)   " & Format$(Now, "yyyy-mm-dd hh:nn")
     On Error GoTo 0
 End Function
 

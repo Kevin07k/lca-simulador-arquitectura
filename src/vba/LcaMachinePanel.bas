@@ -121,6 +121,7 @@ Public Sub ConstruirPanelMaquina()
     Btn ws, "K7:L8", "PAUSA / PAUSE", "MaquinaPausa", WARN
     Btn ws, "M7:N8", "RESET", "MaquinaReset", EDGE
     Btn ws, "O7:P8", "VELOCIDAD", "MaquinaVelocidad", CARD
+    DelaySlider ws
     ws.Range(RA(STATUS_ADDR)).Merge
     With ws.Range(RA(STATUS_ADDR))
         .HorizontalAlignment = xlCenter
@@ -247,16 +248,14 @@ End Sub
 
 Private Sub DrawCaches(ByVal ws As Worksheet)
     Dim i As Long
-    Frame ws, "cache", 690, 0, 300, 430, "CACHES  (lineas de 4 B)", "LcaIrCaches"
+    Frame ws, "cache", 690, 0, 300, 430, "CACHES  (lineas de 8 B)", "LcaIrCaches"
     Frame ws, "l1i", 700, 30, 136, 120, "L1I", "LcaIrCaches"
     Frame ws, "l1d", 844, 30, 136, 120, "L1D", "LcaIrCaches"
-    For i = 0 To 1
-        Box ws, "l1i_" & CStr(i), 708, 66 + i * 40, 120, 34, CARD, "-", 8
-        Box ws, "l1d_" & CStr(i), 852, 66 + i * 40, 120, 34, CARD, "-", 8
-    Next i
+    Box ws, "l1i_0", 708, 66, 120, 74, CARD, "-", 8
+    Box ws, "l1d_0", 852, 66, 120, 74, CARD, "-", 8
     Frame ws, "l2", 700, 160, 280, 262, "L2 unificada", "LcaIrCachePaginacion"
-    For i = 0 To 7
-        Box ws, "l2_" & CStr(i), 708 + (i Mod 2) * 136, 194 + (i \ 2) * 56, 128, 50, CARD, "-", 8
+    For i = 0 To 3
+        Box ws, "l2_" & CStr(i), 708 + (i Mod 2) * 136, 194 + (i \ 2) * 112, 128, 106, CARD, "-", 8
     Next i
 End Sub
 
@@ -551,6 +550,39 @@ failed:
     MaquinaRefrescar
 End Sub
 
+' Slider (form scroll bar): milliseconds waited between two instructions of EJECUTAR.
+Private Sub DelaySlider(ByVal ws As Worksheet)
+    Dim area As Range, s As Shape
+    Set area = ws.Range(RA("M9:N9"))
+    Set s = ws.Shapes.AddShape(msoShapeRectangle, area.Left, area.Top, area.Width - 4, area.Height - 1)
+    s.Name = "P12_delaytext"
+    s.Fill.ForeColor.RGB = CARD
+    s.Line.Visible = msoFalse
+    s.TextFrame2.MarginTop = 0
+    s.TextFrame2.MarginBottom = 0
+    s.TextFrame2.TextRange.Text = "RETARDO " & CStr(FlowDelayMs()) & " ms"
+    s.TextFrame2.TextRange.Font.Size = 9
+    s.TextFrame2.TextRange.Font.Fill.ForeColor.RGB = RGB(255, 255, 255)
+    s.TextFrame2.TextRange.ParagraphFormat.Alignment = msoAlignCenter
+    Set area = ws.Range(RA("O9:P9"))
+    Set s = ws.Shapes.AddFormControl(xlScrollBar, area.Left, area.Top, area.Width - 4, area.Height - 2)
+    s.Name = "P12_delay"
+    s.ControlFormat.Min = 0
+    s.ControlFormat.Max = FLOW_MAX_DELAY_MS
+    s.ControlFormat.SmallChange = 50
+    s.ControlFormat.LargeChange = 250
+    s.ControlFormat.Value = FlowDelayMs()
+    s.OnAction = "'" & Replace(ThisWorkbook.Name, "'", "''") & "'!MaquinaRetardo"
+End Sub
+
+Public Sub MaquinaRetardo()
+    Dim ws As Worksheet
+    Set ws = MachineSheet(False)
+    If ws Is Nothing Then Exit Sub
+    FlowSetDelayMs ws.Shapes("P12_delay").ControlFormat.Value
+    ws.Shapes("P12_delaytext").TextFrame2.TextRange.Text = "RETARDO " & CStr(FlowDelayMs()) & " ms"
+End Sub
+
 Public Sub MaquinaVelocidad()
     FlowCycleSpeed
     EnsureSpeed
@@ -592,7 +624,7 @@ Private Sub AnimateLastStep(ByVal ws As Worksheet)
     fills = CacheRamFills() - mFills0
     faults = PagerFaultCount() - mFaults0
     If kind = "LD" Or kind = "ST" Then
-        dataFill = (s.RamCycles >= 4)
+        dataFill = (s.RamCycles >= LCA_CACHE_LINE_BYTES)
         dataFault = s.PageFault
     End If
     fetchFill = (fills - IIf(dataFill, 1, 0)) > 0
@@ -847,11 +879,9 @@ Private Sub RefreshCaches(ByVal ws As Worksheet)
     SetBox ws, "l1i", "L1I   " & CStr(CacheHits(LCA_CACHE_L1I)) & " hit / " & CStr(CacheMisses(LCA_CACHE_L1I)) & " miss"
     SetBox ws, "l1d", "L1D   " & CStr(CacheHits(LCA_CACHE_L1D)) & " hit / " & CStr(CacheMisses(LCA_CACHE_L1D)) & " miss"
     SetBox ws, "l2", "L2 unificada   " & CStr(CacheHits(LCA_CACHE_L2)) & " hit / " & CStr(CacheMisses(LCA_CACHE_L2)) & " miss"
-    For i = 0 To 1
-        CacheLineBox ws, "l1i_" & CStr(i), LCA_CACHE_L1I, i
-        CacheLineBox ws, "l1d_" & CStr(i), LCA_CACHE_L1D, i
-    Next i
-    For i = 0 To 7
+    CacheLineBox ws, "l1i_0", LCA_CACHE_L1I, 0
+    CacheLineBox ws, "l1d_0", LCA_CACHE_L1D, 0
+    For i = 0 To 3
         CacheLineBox ws, "l2_" & CStr(i), LCA_CACHE_L2, i
     Next i
 End Sub
@@ -861,7 +891,8 @@ Private Sub CacheLineBox(ByVal ws As Worksheet, ByVal name As String, ByVal leve
     If CacheLineValid(level, idx) Then
         n = CacheLineCount(level)
         base = (CacheLineTag(level, idx) * n + idx) * LCA_CACHE_LINE_BYTES
-        For k = 0 To 3
+        For k = 0 To LCA_CACHE_LINE_BYTES - 1
+            If k = 4 Then bytes = RTrim$(bytes) & vbCr
             bytes = bytes & Right$("00" & Hex$(CacheLineByte(level, idx, k)), 2) & " "
         Next k
         SetBox ws, name, CStr(idx) & ": PA " & AsmHex2(base) & "  (PFN " & CStr(base \ 32) & ")" & vbCr & RTrim$(bytes), LINE_ON
@@ -1113,7 +1144,7 @@ Private Function RegisterTouched(ByVal code As Long) As Boolean
     If addr < 0 Or addr > 252 Then Exit Function
     op = LoaderImageByte(addr)
     Select Case op
-        Case &H10, &H11, &H12, &H20, &H21, &H23, &H24, &H40
+        Case &H10, &H11, &H12, &H14, &H20, &H21, &H23, &H24, &H40
             RegisterTouched = (LoaderImageByte(addr + 1) = code) And ExecLastKind() <> "WAIT" And ExecLastKind() <> "ERROR"
     End Select
 End Function

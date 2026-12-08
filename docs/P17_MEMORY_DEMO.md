@@ -26,8 +26,8 @@ The program has 21 instructions (84 bytes, 3 code pages) and runs **30** instruc
 | Evictions | **4** | faults − 7 frames |
 | Write-backs | **3** | victims: code page 0 (clean), then dirty pages 8, 10, 12 |
 | L1D hits / misses | **3 / 10** | loop passes 2–4 hit; misses = 7 stores + first `LD` + `LD [1A0h]` + `ST [101h]` |
-| L1I hits / misses | **93 / 27** | 30 fetches × 4 bytes = 120 accesses; 21 cold lines + 6 loop conflicts (`LD` and `JNZ` share one of the 2 L1I lines, 3 passes × 2) |
-| L2 hits / misses | **6 / 31** | L2 is asked once per L1 miss (27 + 10 = 37): the 6 loop refills hit, the 31 cold lines (21 code + 10 data) miss |
+| L1I hits / misses | **103 / 17** | 30 fetches × 4 bytes = 120 accesses; one 8-byte line holds two instructions: 11 different code lines + 6 loop refills (the loop crosses two lines and L1I has only one, 3 passes × 2) |
+| L2 hits / misses | **6 / 21** | L2 is asked once per L1 miss (17 + 10 = 27): the 6 loop refills hit, the 21 cold lines (11 code + 10 data) miss |
 | BX | **A1h** | page 8 was evicted dirty, written back and read again |
 
 Observed values equal the expected ones; the block shows both with an **OK** column, and `VerificarMemoriaP17` asserts them (97 checks).
@@ -73,7 +73,7 @@ Un programa en ensamblador, [`programs/memoria/memoria.asm`](../programs/memoria
 3. **Residente**: `LD DX,[1A0h]` no produce falta de página, pero sí un fallo de caché (página residente ≠ línea en caché).
 4. **Copia**: el dato recuperado se guarda en `[101h]` y `HLT`.
 
-Con 3 páginas de código y 7 de datos hay **10 páginas para 7 marcos**: la CLOCK desaloja. Contadores esperados (deducidos a mano, tabla de arriba): 30 instrucciones, 11 faltas, 4 evicciones, 3 write-backs, L1D 3/10, L1I 93/27, L2 6/31 y BX = A1h. El bloque muestra esperado y observado con una columna **OK**; `VerificarMemoriaP17` los comprueba (97 verificaciones).
+Con 3 páginas de código y 7 de datos hay **10 páginas para 7 marcos**: la CLOCK desaloja. Contadores esperados (deducidos a mano, tabla de arriba): 30 instrucciones, 11 faltas, 4 evicciones, 3 write-backs, L1D 3/10, L1I 103/17, L2 6/21 y BX = A1h. El bloque muestra esperado y observado con una columna **OK**; `VerificarMemoriaP17` los comprueba (97 verificaciones).
 
 ## Cómo reproducir
 

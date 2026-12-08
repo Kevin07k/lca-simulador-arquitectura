@@ -2,20 +2,20 @@ Attribute VB_Name = "LcaCache"
 Option Explicit
 
 ' P09: L1I (8 B), L1D (8 B) and unified L2 (32 B). Physical-address tags only.
-' Direct mapped, four-byte lines, overwrite replacement, write-through + write-allocate.
+' Direct mapped, eight-byte lines (L1: 1 line, L2: 4 lines), overwrite replacement, write-through + write-allocate.
 ' No worksheet dependency; RAM is reached only through the restricted user path of LcaRam.
 Public Const LCA_CACHE_L1I As Long = 0
 Public Const LCA_CACHE_L1D As Long = 1
 Public Const LCA_CACHE_L2 As Long = 2
 Public Const LCA_CACHE_FETCH As Long = 0
 Public Const LCA_CACHE_DATA As Long = 1
-Public Const LCA_CACHE_LINE_BYTES As Long = 4
+Public Const LCA_CACHE_LINE_BYTES As Long = 8
 Public Const LCA_ERR_CACHE_ARGUMENT As Long = vbObjectError + 2091
 Private Const TRACE_MAX As Long = 64
 
-Private mValid(0 To 2, 0 To 7) As Boolean
-Private mTag(0 To 2, 0 To 7) As Long
-Private mData(0 To 2, 0 To 7, 0 To 3) As Byte
+Private mValid(0 To 2, 0 To 3) As Boolean
+Private mTag(0 To 2, 0 To 3) As Long
+Private mData(0 To 2, 0 To 3, 0 To 7) As Byte
 Private mHits(0 To 2) As Long
 Private mMisses(0 To 2) As Long
 Private mRamFills As Long
@@ -26,8 +26,8 @@ Private mTraceCount As Long
 
 Public Function CacheLineCount(ByVal level As Long) As Long
     Select Case level
-        Case LCA_CACHE_L1I, LCA_CACHE_L1D: CacheLineCount = 2
-        Case LCA_CACHE_L2: CacheLineCount = 8
+        Case LCA_CACHE_L1I, LCA_CACHE_L1D: CacheLineCount = 1
+        Case LCA_CACHE_L2: CacheLineCount = 4
         Case Else: Err.Raise LCA_ERR_CACHE_ARGUMENT, "LcaCache", "CACHE_LEVEL"
     End Select
 End Function
@@ -58,7 +58,7 @@ End Sub
 Public Sub CacheInvalidateAll()
     Dim level As Long, idx As Long
     For level = 0 To 2
-        For idx = 0 To 7
+        For idx = 0 To 3
             mValid(level, idx) = False
         Next idx
     Next level
@@ -93,8 +93,8 @@ Public Function CacheRead(ByVal pa As Long, ByVal kind As Long) As Byte
     RamRequireUserAddress pa
     lineNo = pa \ LCA_CACHE_LINE_BYTES
     off = pa Mod LCA_CACHE_LINE_BYTES
-    idx = lineNo Mod 2
-    tag = lineNo \ 2
+    idx = lineNo Mod CacheLineCount(l1)
+    tag = lineNo \ CacheLineCount(l1)
     mLastFillPA = -1
     If mValid(l1, idx) And mTag(l1, idx) = tag Then
         mHits(l1) = mHits(l1) + 1
@@ -103,7 +103,7 @@ Public Function CacheRead(ByVal pa As Long, ByVal kind As Long) As Byte
     Else
         mMisses(l1) = mMisses(l1) + 1
         l2state = ConsultL2(lineNo)
-        CopyLine LCA_CACHE_L2, lineNo Mod 8, l1, idx
+        CopyLine LCA_CACHE_L2, lineNo Mod CacheLineCount(LCA_CACHE_L2), l1, idx
         mValid(l1, idx) = True
         mTag(l1, idx) = tag
         text = CacheLevelName(l1) & " MISS"
@@ -122,8 +122,8 @@ Public Function CacheWrite(ByVal pa As Long, ByVal value As Long) As Boolean
     CpuRequireByte value          ' validate everything before any cache or RAM mutation
     lineNo = pa \ LCA_CACHE_LINE_BYTES
     off = pa Mod LCA_CACHE_LINE_BYTES
-    idx = lineNo Mod 2
-    tag = lineNo \ 2
+    idx = lineNo Mod CacheLineCount(LCA_CACHE_L1D)
+    tag = lineNo \ CacheLineCount(LCA_CACHE_L1D)
     mLastFillPA = -1
     If mValid(LCA_CACHE_L1D, idx) And mTag(LCA_CACHE_L1D, idx) = tag Then
         mHits(LCA_CACHE_L1D) = mHits(LCA_CACHE_L1D) + 1
@@ -132,14 +132,14 @@ Public Function CacheWrite(ByVal pa As Long, ByVal value As Long) As Boolean
     Else
         mMisses(LCA_CACHE_L1D) = mMisses(LCA_CACHE_L1D) + 1
         l2state = ConsultL2(lineNo)
-        CopyLine LCA_CACHE_L2, lineNo Mod 8, LCA_CACHE_L1D, idx
+        CopyLine LCA_CACHE_L2, lineNo Mod CacheLineCount(LCA_CACHE_L2), LCA_CACHE_L1D, idx
         mValid(LCA_CACHE_L1D, idx) = True
         mTag(LCA_CACHE_L1D, idx) = tag
         text = "L1D MISS (write-allocate)"
     End If
     mData(LCA_CACHE_L1D, idx, off) = CByte(value)
-    l2idx = lineNo Mod 8
-    If mValid(LCA_CACHE_L2, l2idx) And mTag(LCA_CACHE_L2, l2idx) = lineNo \ 8 Then
+    l2idx = lineNo Mod CacheLineCount(LCA_CACHE_L2)
+    If mValid(LCA_CACHE_L2, l2idx) And mTag(LCA_CACHE_L2, l2idx) = lineNo \ CacheLineCount(LCA_CACHE_L2) Then
         mData(LCA_CACHE_L2, l2idx, off) = CByte(value)
     End If
     If mValid(LCA_CACHE_L1I, idx) And mTag(LCA_CACHE_L1I, idx) = tag Then
@@ -179,11 +179,11 @@ Public Function CacheFrameLines(ByVal level As Long, ByVal pfn As Long) As Long
     Next idx
 End Function
 
-' One L2 query per L1 miss; on L2 miss the whole four-byte line is read from RAM.
+' One L2 query per L1 miss; on L2 miss the whole eight-byte line is read from RAM.
 Private Function ConsultL2(ByVal lineNo As Long) As String
     Dim idx As Long, tag As Long, i As Long, base As Long
-    idx = lineNo Mod 8
-    tag = lineNo \ 8
+    idx = lineNo Mod CacheLineCount(LCA_CACHE_L2)
+    tag = lineNo \ CacheLineCount(LCA_CACHE_L2)
     If mValid(LCA_CACHE_L2, idx) And mTag(LCA_CACHE_L2, idx) = tag Then
         mHits(LCA_CACHE_L2) = mHits(LCA_CACHE_L2) + 1
         ConsultL2 = "L2 HIT"
@@ -197,7 +197,7 @@ Private Function ConsultL2(ByVal lineNo As Long) As String
         mTag(LCA_CACHE_L2, idx) = tag
         mRamFills = mRamFills + 1
         mLastFillPA = base
-        ConsultL2 = "L2 MISS fill " & Hex2(base) & "-" & Hex2(base + 3)
+        ConsultL2 = "L2 MISS fill " & Hex2(base) & "-" & Hex2(base + LCA_CACHE_LINE_BYTES - 1)
     End If
 End Function
 
@@ -272,7 +272,7 @@ End Function
 
 Public Function CacheLineByte(ByVal level As Long, ByVal idx As Long, ByVal off As Long) As Byte
     RequireLine level, idx
-    If off < 0 Or off > 3 Then Err.Raise LCA_ERR_CACHE_ARGUMENT, "LcaCache", "CACHE_OFFSET"
+    If off < 0 Or off >= LCA_CACHE_LINE_BYTES Then Err.Raise LCA_ERR_CACHE_ARGUMENT, "LcaCache", "CACHE_OFFSET"
     CacheLineByte = mData(level, idx, off)
 End Function
 

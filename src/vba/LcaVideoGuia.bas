@@ -93,7 +93,7 @@ Private Sub Ejecutar(ByVal n As Long)
     Agregar "BUSCAR: PC = " & AsmHex3(pc) & " es la pagina " & CStr(MmuVpnOf(pc)) & ", desplazamiento " & AsmHex2(MmuOffsetOf(pc)), _
             MmuVpnOf(pc), -1, -1, 0, False
     Traducir before, pc, "instruccion"
-    Agregar "CACHE L1I: " & IIf(CacheMisses(LCA_CACHE_L1I) > missI, "FALLO, la linea de 4 bytes se trae de L2 o de RAM", "ACIERTO, la instruccion ya estaba en L1I"), _
+    Agregar "CACHE L1I: " & IIf(CacheMisses(LCA_CACHE_L1I) > missI, "FALLO, la linea de 8 bytes se trae de L2 o de RAM", "ACIERTO, la instruccion ya estaba en L1I"), _
             -1, -1, Fisica(before, pc), 1, False
     If va >= 0 Then
         Traducir before, va, "dato"

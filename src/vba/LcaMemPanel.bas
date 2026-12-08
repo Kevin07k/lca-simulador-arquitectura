@@ -90,15 +90,13 @@ Public Sub ConstruirPanelMemoria()
     For i = 0 To 14
         Slot ws, "pg" & CStr(i), R_SWAP, R_SWAP + 3, i, 15
     Next i
-    Title ws, "B" & CStr(R_CACHE - 1) & ":F" & CStr(R_CACHE - 1), "L1I (2 lineas)"
-    Title ws, "G" & CStr(R_CACHE - 1) & ":K" & CStr(R_CACHE - 1), "L1D (2 lineas)"
-    Title ws, "L" & CStr(R_CACHE - 1) & ":S" & CStr(R_CACHE - 1), "L2 (8 lineas)"
-    For i = 0 To 1
-        CacheBox ws, "ci" & CStr(i), "B", "F", i, 2
-        CacheBox ws, "cd" & CStr(i), "G", "K", i, 2
-    Next i
-    For i = 0 To 7
-        CacheBox ws, "c2" & CStr(i), "L", "S", i, 8
+    Title ws, "B" & CStr(R_CACHE - 1) & ":F" & CStr(R_CACHE - 1), "L1I (1 linea de 8 B)"
+    Title ws, "G" & CStr(R_CACHE - 1) & ":K" & CStr(R_CACHE - 1), "L1D (1 linea de 8 B)"
+    Title ws, "L" & CStr(R_CACHE - 1) & ":S" & CStr(R_CACHE - 1), "L2 (4 lineas de 8 B)"
+    CacheBox ws, "ci0", "B", "F", 0, 1
+    CacheBox ws, "cd0", "G", "K", 0, 1
+    For i = 0 To 3
+        CacheBox ws, "c2" & CStr(i), "L", "S", i, 4
     Next i
 
     Title ws, "B" & CStr(R_TABLE - 1) & ":M" & CStr(R_TABLE - 1), "SECUENCIA DE ACCESOS  (una fila por instruccion)"
@@ -267,11 +265,11 @@ Private Sub AnimateAccess(ByVal ws As Worksheet, ByVal i As Long)
     If MemDemoLogVA(i) >= 0 Then
         p = CachePathLast()
         If p.PA >= 0 Then
-            idx = (p.PA \ 4) Mod 2
+            idx = 0                                  ' L1D has a single line
             If MemDemoLogDataHit(i) = 1 Then
                 FlowPulse ws, "P17_cd" & CStr(idx), RGB(52, 211, 153), 2
             Else
-                FlowSend ws, "4 B", RGB(56, 189, 248), "P17_fr" & CStr(p.PA \ 32), "P17_c2" & CStr((p.PA \ 4) Mod 8), "P17_cd" & CStr(idx)
+                FlowSend ws, "8 B", RGB(56, 189, 248), "P17_fr" & CStr(p.PA \ 32), "P17_c2" & CStr((p.PA \ LCA_CACHE_LINE_BYTES) Mod 4), "P17_cd" & CStr(idx)
             End If
         End If
     End If
@@ -365,12 +363,10 @@ End Sub
 
 Private Sub RefreshCaches(ByVal ws As Worksheet)
     Dim i As Long
-    For i = 0 To 1
-        ShowLine ws.Shapes("P17_ci" & CStr(i)), LCA_CACHE_L1I, i, 2
-        ShowLine ws.Shapes("P17_cd" & CStr(i)), LCA_CACHE_L1D, i, 2
-    Next i
-    For i = 0 To 7
-        ShowLine ws.Shapes("P17_c2" & CStr(i)), LCA_CACHE_L2, i, 8
+    ShowLine ws.Shapes("P17_ci0"), LCA_CACHE_L1I, 0, 1
+    ShowLine ws.Shapes("P17_cd0"), LCA_CACHE_L1D, 0, 1
+    For i = 0 To 3
+        ShowLine ws.Shapes("P17_c2" & CStr(i)), LCA_CACHE_L2, i, 4
     Next i
 End Sub
 
@@ -378,7 +374,7 @@ Private Sub ShowLine(ByVal s As Shape, ByVal level As Long, ByVal idx As Long, B
     Dim lineNo As Long
     If CacheLineValid(level, idx) Then
         lineNo = CacheLineTag(level, idx) * lines + idx
-        Fill s, "L" & CStr(idx) & vbCr & "PA " & AsmHex2(lineNo * 4), DATA_FILL, EDGE
+        Fill s, "L" & CStr(idx) & vbCr & "PA " & AsmHex2(lineNo * LCA_CACHE_LINE_BYTES), DATA_FILL, EDGE
     Else
         Fill s, "L" & CStr(idx) & vbCr & "vacia", CARD, EDGE
     End If

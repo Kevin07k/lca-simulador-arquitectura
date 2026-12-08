@@ -56,7 +56,21 @@ Run on the committed workbook through the public API. Every expected value was d
 
 **Checklist for Javier** (from a clean copy of `workbook/LCA.xlsm`): (1) **VERIFICAR TODO** → `ALL PASS`, 16 suites; (2) rows A, B and C above with the expected values (in the **EDITOR** block: edit, **ENSAMBLAR**, **CARGAR**); (3) the seven steps of section 7 of [DOCUMENTACION_TECNICA_ES.md](DOCUMENTACION_TECNICA_ES.md); (4) load `MEMORIA + CACHE (P17)`, **EJECUTAR**, and check that the 11 rows of **ESPERADO / OBSERVADO** show **OK**.
 
-## Defense rehearsal: 20 minutes + 10 minutes of questions
+## Final exam defense: 45 minutes
+
+The final exam splits the defense into **15 minutes of live demonstration** and **30 minutes of individual questions on code and theory, with live code changes**. `VerificarTodo` now runs **18 suites** (the counts further down are the record of the midterm regression).
+
+| Time | Part | What is shown |
+| --- | --- | --- |
+| 0:00 | Machine | Load, **PASO**, **EJECUTAR**, **PAUSA**, **RETARDO**, **RESET** |
+| 3:00 | Buses and micro-word | Sheet 2: one driver, the rest High-Z |
+| 5:00 | Cache and virtual memory | Sheets 3 and 4: hit, miss, fault, CLOCK, swap |
+| 8:00 | Keyboard, LCD and program CRUD | Sheets 5 and 6: create, edit, delete, `[BX]` |
+| 11:00 | Quantum | Sheet 8 and `quantum/bell.py` |
+| 13:00 | Tests | **VERIFICAR TODO** → `ALL PASS` |
+| 15:00 | Individual questions | [Quantum Q&A](QUANTUM_EN.md), the question bank below, live changes |
+
+## Midterm rehearsal script (reference)
 
 | Time | Part | Speaker | What is shown |
 | --- | --- | --- | --- |
@@ -78,7 +92,7 @@ Before starting: open the workbook, **Enable content**, **VERIFICAR TODO**, load
 3. *Where does a dirty page go when evicted?* All 32 bytes are copied to its swap page (write-back) before the frame is reused.
 4. *Why invalidate the caches when a frame changes owner?* Tags are physical: stale lines would return the previous page's bytes.
 5. *Why is `ST` write-through?* RAM is the source of truth for the swap; L1D and L2 are updated with it.
-6. *The page is resident; can the access still miss?* Yes: L1D has two lines (`LD [1A0h]` in P17).
+6. *The page is resident; can the access still miss?* Yes: L1D has a single 8-byte line (`LD [1A0h]` in P17).
 7. *Why are all instructions 4 bytes?* Fixed length simplifies fetch, alignment and the decoder; no instruction crosses a page.
 8. *Why 9-bit virtual and 8-bit physical addresses?* VA is 512 B and PA 256 B: 16 virtual pages for 8 frames, 7 replaceable plus 1 for I/O.
 9. *What if two devices drive the bus?* `BUS_CONTENTION` is raised before anything is written.
@@ -126,6 +140,8 @@ Se hicieron con la API pública sobre el libro versionado y cada valor coincide 
 Kevin reprodujo los módulos de Javier (P05, P06, P07, P08, P13, P14, P16 y P18): todas sus suites en PASS y los ejercicios D y E. **Pendiente:** Javier reproduce los de Kevin (P04, P09–P12, P15, P17) con la lista de arriba, desde una copia limpia del libro.
 
 ## Ensayo de la defensa
+
+**Examen final: 45 minutos** — 15 de demostración práctica y 30 de preguntas individuales de código y teoría con cambios en vivo (tabla de arriba en inglés). `VerificarTodo` ejecuta ahora **18 suites**. El guion siguiente es el del segundo parcial, como referencia.
 
 Guion de 20 minutos con reparto entre ambos (tabla de arriba): arquitectura y CPU con SUMA (Kevin), buses y palabra de control (Javier), traducción, faltas y CLOCK (Javier), cachés (Kevin), editor y cambio en vivo (Kevin), teclado, LCD y eco (Javier), demo de memoria (Kevin) y cierre con **VERIFICAR TODO** (ambos); después 10 minutos de preguntas con el banco de 12 respuestas de arriba. Plan B si la animación se atrasa: **VELOCIDAD** → `SIN ANIMACION`.
 

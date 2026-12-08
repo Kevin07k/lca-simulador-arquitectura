@@ -19,14 +19,14 @@ Public Sub VerificarCachesP09()
     RamWriteUser &H42, &H2A
     RamWriteUser &H43, &H0
     Check CacheRead(&H40, LCA_CACHE_FETCH) = &H10, "A: first fetch byte"
-    Check CacheLastFillPA() = &H40 And CacheRamFills() = 1, "A: one four-byte line fill from 40h"
+    Check CacheLastFillPA() = &H40 And CacheRamFills() = 1, "A: one eight-byte line fill from 40h"
     Check CacheRead(&H41, LCA_CACHE_FETCH) = &H0 And CacheLastFillPA() = -1, "A: byte 41h hits, no RAM fill"
     Check CacheRead(&H42, LCA_CACHE_FETCH) = &H2A, "A: byte 42h"
     Check CacheRead(&H43, LCA_CACHE_FETCH) = &H0, "A: byte 43h"
     Counters "A fetch", 3, 1, 0, 0, 0, 1
     Check CacheRamFills() = 1, "A: fill happens once, not per byte"
     Check CacheTraceCount() = 4 And InStr(1, CacheTraceLine(0), "L1I MISS", vbBinaryCompare) > 0 _
-        And InStr(1, CacheTraceLine(0), "L2 MISS fill 40h-43h", vbBinaryCompare) > 0, "A: miss/fill trace"
+        And InStr(1, CacheTraceLine(0), "L2 MISS fill 40h-47h", vbBinaryCompare) > 0, "A: miss/fill trace"
     Check InStr(1, CacheTraceLine(1), "L1I HIT", vbBinaryCompare) > 0, "A: hit trace"
 
     ' --- Section B: L1D read, same-line hits ------------------------------------------
@@ -44,7 +44,7 @@ Public Sub VerificarCachesP09()
     Check CacheWrite(&H6D, &H55), "C: write hit"
     Check RamReadUser(&H6D) = &H55, "C: write-through reached RAM"
     Check CacheRead(&H6D, LCA_CACHE_DATA) = &H55, "C: L1D shows new value"
-    Check CacheLineByte(LCA_CACHE_L2, 3, 1) = &H55, "C: resident L2 line updated"
+    Check CacheLineByte(LCA_CACHE_L2, 1, 5) = &H55, "C: resident L2 line updated"
     Counters "C write hit", 0, 0, 4, 1, 0, 1
 
     ' --- Section D: write-allocate on miss ----------------------------------------------
@@ -54,7 +54,7 @@ Public Sub VerificarCachesP09()
     Check CacheRead(&H70, LCA_CACHE_DATA) = &H77, "D: allocated line hits"
     Counters "D write-allocate", 0, 0, 5, 2, 0, 2
 
-    ' --- Section E: L1I direct-map conflict (2 lines) -----------------------------------
+    ' --- Section E: L1I direct-map conflict (1 line) -----------------------------------
     CacheReset
     RamWriteUser &H48, &H33
     RamWriteUser &H40, &H11
@@ -64,7 +64,7 @@ Public Sub VerificarCachesP09()
     Check CacheRead(&H40, LCA_CACHE_FETCH) = &H11, "E: evicted line returns from L2"
     Counters "E conflict", 0, 3, 0, 0, 1, 2
 
-    ' --- Section F: L2 conflict (8 lines): PA 00h and 20h share L2 index 0 ----------
+    ' --- Section F: L2 conflict (4 lines): PA 00h and 20h share L2 index 0 ----------
     CacheReset
     RamWriteUser &H0, &HA0
     RamWriteUser &H20, &HB0
@@ -151,6 +151,9 @@ Public Sub VerificarCachesP09()
     Counters "K rejected", 0, 0, 0, 0, 0, 0
 
     ' --- Section L: capacities ------------------------------------------------------------------
+    Check LCA_CACHE_LINE_BYTES = 8, "L: eight-byte lines"
+    Check CacheLineCount(LCA_CACHE_L1I) = 1 And CacheLineCount(LCA_CACHE_L1D) = 1, "L: one line per L1"
+    Check CacheLineCount(LCA_CACHE_L2) = 4, "L: four L2 lines"
     Check CacheLineCount(LCA_CACHE_L1I) * LCA_CACHE_LINE_BYTES = 8, "L: L1I is 8 bytes"
     Check CacheLineCount(LCA_CACHE_L1D) * LCA_CACHE_LINE_BYTES = 8, "L: L1D is 8 bytes"
     Check CacheLineCount(LCA_CACHE_L2) * LCA_CACHE_LINE_BYTES = 32, "L: L2 is 32 bytes"

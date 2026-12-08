@@ -52,9 +52,9 @@ flowchart LR
     CPU -->|"VA 9 bits"| MMU["MMU / page table<br/>16 PTEs (P07)"]
     MMU -->|"PAGE_FAULT"| PAG["CLOCK pager (P08)<br/>7 frames + swap"]
     PAG <--> SWAP[("Swap<br/>15 x 32 B")]
-    MMU -->|"PA 8 bits"| L1I["L1I 2 lines"]
-    MMU -->|"PA 8 bits"| L1D["L1D 2 lines"]
-    L1I --> L2["L2 8 lines"]
+    MMU -->|"PA 8 bits"| L1I["L1I 1 line"]
+    MMU -->|"PA 8 bits"| L1D["L1D 1 line"]
+    L1I --> L2["L2 4 lines"]
     L1D --> L2
     L2 --> RAM[("Physical RAM<br/>00-DFh, 7 frames")]
     PAG <--> RAM
@@ -96,13 +96,13 @@ flowchart LR
 
 The **page table** has 16 entries `VPN, P, PFN, dirty, ref`. All start at `P=0` and VPN 15 is marked `RESERVED`. The **swap** keeps 32 bytes for each VPN 0–14; the loader writes the code (VPN 0–7) and zero data (VPN 8–14) there.
 
-**Caches** (table below): 4-byte line, direct mapped, physical tags. `line = PA >> 2`, `index = line mod lines`, `tag = line div lines`.
+**Caches** (table below): 8-byte line, direct mapped, physical tags. `line = PA >> 3`, `index = line mod lines`, `tag = line div lines`.
 
 | Cache | Lines | Size | Content |
 | --- | --- | --- | --- |
-| L1I | 2 | 8 B | Instructions (fetch) |
-| L1D | 2 | 8 B | Data (`LD`, `ST`) |
-| L2 | 8 | 32 B | Unified; looked up once per L1 miss |
+| L1I | 1 | 8 B | Instructions (fetch) |
+| L1D | 1 | 8 B | Data (`LD`, `ST`) |
+| L2 | 4 | 32 B | Unified; looked up once per L1 miss |
 
 ## 4. ISA: opcodes and lengths
 
@@ -116,6 +116,8 @@ The **page table** has 16 entries `VPN, P, PFN, dirty, ref`. All start at `P=0` 
 | 11h | `MOV R,R2` | 4 | destination | source register / 0 | `R = R2` | — |
 | 12h | `LD R,[VA]` | 4 | destination | low VA / high VA | `R = data[VA]` (100–1DFh) | — |
 | 13h | `ST [VA],R` | 4 | source | low VA / high VA | `data[VA] = R` (write-through) | — |
+| 14h | `LD R,[BX]` | 4 | destination | 0 / 0 | `R = data[100h + BX]` | — |
+| 15h | `ST [BX],R` | 4 | source | 0 / 0 | `data[100h + BX] = R` | — |
 | 20h | `ADD R,R2` | 4 | destination | second reg. / 0 | `R = R + R2` | ZF CF SF |
 | 21h | `SUB R,R2` | 4 | destination | second reg. / 0 | `R = R − R2` | ZF CF SF |
 | 22h | `CMP R,R2` | 4 | first | second reg. / 0 | Flags of `R − R2` only | ZF CF SF |
@@ -130,6 +132,8 @@ The **page table** has 16 entries `VPN, P, PFN, dirty, ref`. All start at `P=0` 
 | 41h | `OUT R` | 4 | source | 0 / 0 | Writes `R` to the LCD cell under the cursor | — |
 
 `FLAGS`: bit 0 = `ZF` (result 0), bit 1 = `CF` (carry on `ADD`/`INC`, borrow on `SUB`/`CMP`/`DEC`), bit 2 = `SF` (copy of bit 7). The five arithmetic opcodes update all three flags (`CMP` too). `PC += 4` except for a taken jump, `HLT` and an `IN` wait. Jumps only accept targets 000–0FCh that are multiples of 4. Assembler labels resolve to absolute addresses; numbers are written in hexadecimal with an `h` suffix and must start with a digit (`0A1h`, not `A1h`). The editor and assembler (P11) report the line and column of every error.
+
+**Addressing modes:** immediate (`#imm`), register, direct (`[VA]`), register indirect (`[BX]`, effective address `100h + BX`; `BX > DFh` raises `PROTECTION` and changes nothing), absolute for branches, and implied. The assembler accepts `MOV R,[…]` and `MOV […],R` as synonyms of `LD` and `ST`. The table with examples is in the [README](../README_EN.md#addressing-modes).
 
 ## 5. Control word and buses
 
@@ -157,13 +161,13 @@ Control word of every operation (`1` active, `0` inactive):
 
 Two drivers at the same time raise `BUS_CONTENTION` before anything is written. On the dashboard, the bus block ([P05/P06](P05_BUS_CONTROL.md)) shows every cycle in the format `microstep | bus | VA PA | driver -> receiver | data | R W C I E L KBD LCD | drivers`.
 
-**Full control word per micro-step ([P05b](P05B_MICROWORD.md)).** Besides the cycle record, the control unit emits 25 signals per clock pulse: Enable `En_PC En_MDR En_IR En_AX En_BX En_CX En_DX En_ALU En_MEM En_KBD`; Load `Ld_PC Ld_MAR Ld_MDR Ld_IR Ld_AX Ld_BX Ld_CX Ld_DX Ld_A Ld_FLG Ld_LCD`; Control `Mem_R Mem_W IO Inc_PC`. Every instruction is a sequence T1…Tn (fetch: `En_PC,Ld_MAR` → `Mem_R,En_MEM,Ld_MDR` → `En_MDR,Ld_IR` → decode; execute; `PC+4`). In each micro-step **one** tri-state buffer conducts and the other nine are in High-Z; the sheet's **MICRO-PALABRA** block lights them and `VerificarMicropalabraP05B` checks it on every program.
+**Full control word per micro-step ([P05b](P05B_MICROWORD.md)).** Besides the cycle record, the control unit emits 25 signals per clock pulse: Enable `En_PC En_MDR En_IR En_AX En_BX En_CX En_DX En_ALU En_MEM En_KBD`; Load `Ld_PC Ld_MAR Ld_MDR Ld_IR Ld_AX Ld_BX Ld_CX Ld_DX Ld_A Ld_FLG Ld_LCD`; Control `Mem_R Mem_W IO Inc_PC`. Every instruction is a sequence T1…Tn (fetch: `En_PC,Ld_MAR` → `Mem_R,En_MEM,Ld_MDR` → `En_MDR,Ld_IR` → decode; execute; `PC+4`). In each micro-step **one** tri-state buffer conducts and the other nine are in High-Z; the sheet's **MICRO-PALABRA** block lights them and `VerificarMicropalabraP05B` checks it on every program. The equation of each of the 25 bits is in the [README](../README_EN.md#control-micro-word-bit-by-bit-specification).
 
 ## 6. Policies
 
 - **Translation.** Region and permissions are validated → the PTE is looked up → if `P=0` a `PAGE_FAULT` is recorded and served → the address is translated → cache → RAM. After the fault **the same** micro-operation is retried once; an effect that was already committed is never repeated.
 - **CLOCK replacement** over PFN 0–6, initial hand 0. While frames are free, the lowest free PFN is used. If none: if `ref=1` it is set to 0 and the hand advances; the first `ref=0` is the victim and the hand stays on the next frame. Before the frame is reused its lines are invalidated in L1I, L1D and L2; if the victim is `dirty`, its 32 bytes are copied to the swap (*write-back*). The new page enters with `dirty=0, ref=0`; a completed access sets `ref=1` and, for a write, `dirty=1`.
-- **Caches.** Physical tags, 4-byte lines that never cross pages. `ST` is *write-through* with *write-allocate*: on a miss the line is loaded and L1D, L2 and RAM are updated. RAM is the source of truth for the swap. Code is immutable during execution. I/O never goes through a cache. Counters count one access per byte requested by the CPU.
+- **Caches.** Physical tags, 8-byte lines that never cross pages; an L2 miss takes 8 read cycles. `ST` is *write-through* with *write-allocate*: on a miss the line is loaded and L1D, L2 and RAM are updated. RAM is the source of truth for the swap. Code is immutable during execution. I/O never goes through a cache. Counters count one access per byte requested by the CPU.
 - **Keyboard.** Circular 8-byte FIFO queue with `head`, `tail`, `count`. With the queue full the new byte is **rejected** (`KBD_FULL`) and the queue does not change. `IN` on an empty queue **waits** (`IN_EMPTY`): `PC`, registers and flags do not change; when a key arrives, the same `IN` continues.
 - **LCD.** 8 cells (starting with spaces) and a cursor 0–7. `OUT` writes to the cell under the cursor and advances modulo 8: the eighth character fills the last cell and the ninth replaces the first.
 - **Fatal errors** (they stop `PASO`/`EJECUTAR`, leave `PC` on the instruction and commit nothing): `VA_OUT_OF_RANGE`, `PC_OUT_OF_CODE`, `UNALIGNED_PC`, `PROTECTION`, `INVALID_OPCODE`, `INVALID_ENCODING`, `INVALID_REGISTER`, `INVALID_BRANCH_TARGET`, `BUS_CONTENTION`. A valid page fault is **not** an error.
@@ -183,6 +187,7 @@ Starting from scratch: a freshly downloaded workbook, nothing else touched.
 | **PAUSA** (PAUSE) | Stops the run after the instruction in progress; **PASO** or **EJECUTAR** continue. |
 | **RESET** | Leaves the machine as freshly loaded. |
 | **VELOCIDAD** (speed) | Cycles the animation: normal → slow → off → fast (applies to every block). |
+| **RETARDO** (delay) | Slider, 0–2000 ms pause between instructions while running. |
 | **TECLEAR** (TYPE) | Pushes text into the keyboard queue. |
 | Navigation bar | PORTADA (cover), VISTA GENERAL (overview), CPU, DIAGRAMA, BUSES, PAGINAS, SWAP, CACHES, CACHE+PAG, EDITOR, TECLADO (keyboard), LCD, DEMOS P15, ECO P16, MEMORIA P17, LOGS. |
 
@@ -273,11 +278,11 @@ Result: LCD = `HI` + six spaces, `[100h] = 2`, 19 instructions (6 per character 
 | 28 | 048h | `LD DX,[1A0h]` | none (resident page) | — | miss (the line was displaced) |
 | 29–30 | 04C–050h | `ST [101h],BX`, `HLT` | none | — | miss |
 
-Final counters (derived by hand and checked by `VerificarMemoriaP17`): **30** instructions, **11** page faults (10 pages touched + page 8 coming back), **4** replacements (11 − 7 frames), **3** write-backs, L1D **3 hits / 10 misses**, L1I **93 / 27**, L2 **6 / 31**, and `BX = A1h`: the modified byte of page 8 was recovered from the swap after being evicted.
+Final counters (derived by hand and checked by `VerificarMemoriaP17`): **30** instructions, **11** page faults (10 pages touched + page 8 coming back), **4** replacements (11 − 7 frames), **3** write-backs, L1D **3 hits / 10 misses**, L1I **103 / 17**, L2 **6 / 21**, and `BX = A1h`: the modified byte of page 8 was recovered from the swap after being evicted.
 
 ## 9. Verification and module map
 
-`VerificarTodo` runs the 17 suites (P04–P18, P05b plus the interface test) and `scripts/Test-Workbook.ps1` repeats the same headless and checks that `programs/*.asm` match the workbook code. Per-suite detail in [tests/README.md](../tests/README.md).
+`VerificarTodo` runs the 18 suites (P04–P18, P05b, the interface test and the video-sheet test) and `scripts/Test-Workbook.ps1` repeats the same headless and checks that `programs/*.asm` match the workbook code. Per-suite detail in [tests/README.md](../tests/README.md).
 
 | Layer | Modules (`src/vba/`) | Guide |
 | --- | --- | --- |
@@ -341,3 +346,5 @@ Each member explains the modules they implemented; the teammate reviews them. Th
 | P19 Spanish documentation | `docs/DOCUMENTACION_TECNICA_ES.md` | The Spanish counterpart of this document, with the same three traces. |
 
 [Original design contract (P02)](ARCHITECTURE.md) · [Spanish version of the design contract](ARQUITECTURA_ES.md) · [Documentación técnica en español](DOCUMENTACION_TECNICA_ES.md)
+
+Quantum computing: [theory, hardware and Qiskit](QUANTUM_EN.md).

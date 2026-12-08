@@ -50,9 +50,9 @@ flowchart LR
     CPU -->|"VA 9 bits"| MMU["MMU / tabla de páginas<br/>16 PTE (P07)"]
     MMU -->|"PAGE_FAULT"| PAG["Paginador CLOCK (P08)<br/>7 marcos + swap"]
     PAG <--> SWAP[("Swap<br/>15 x 32 B")]
-    MMU -->|"PA 8 bits"| L1I["L1I 2 líneas"]
-    MMU -->|"PA 8 bits"| L1D["L1D 2 líneas"]
-    L1I --> L2["L2 8 líneas"]
+    MMU -->|"PA 8 bits"| L1I["L1I 1 línea"]
+    MMU -->|"PA 8 bits"| L1D["L1D 1 línea"]
+    L1I --> L2["L2 4 líneas"]
     L1D --> L2
     L2 --> RAM[("RAM física<br/>00-DFh, 7 marcos")]
     PAG <--> RAM
@@ -94,13 +94,13 @@ Datos de 8 bits; dirección virtual (VA) y `PC` de 9 bits (512 bytes); direcció
 
 La **tabla de páginas** tiene 16 entradas `VPN, P, PFN, dirty, ref`; todas empiezan en `P=0` y la VPN 15 está marcada `RESERVED`. El **swap** guarda 32 bytes por cada VPN 0–14; el cargador escribe ahí el código (VPN 0–7) y los datos en cero (VPN 8–14).
 
-**Cachés** (tabla de abajo): línea de 4 bytes, mapeo directo, etiquetas físicas. `línea = PA >> 2`, `índice = línea mod líneas`, `etiqueta = línea div líneas`.
+**Cachés** (tabla de abajo): línea de 8 bytes, mapeo directo, etiquetas físicas. `línea = PA >> 3`, `índice = línea mod líneas`, `etiqueta = línea div líneas`.
 
 | Caché | Líneas | Tamaño | Contenido |
 | --- | --- | --- | --- |
-| L1I | 2 | 8 B | Instrucciones (fetch) |
-| L1D | 2 | 8 B | Datos (`LD`, `ST`) |
-| L2 | 8 | 32 B | Unificada; se consulta una vez por cada fallo de L1 |
+| L1I | 1 | 8 B | Instrucciones (fetch) |
+| L1D | 1 | 8 B | Datos (`LD`, `ST`) |
+| L2 | 4 | 32 B | Unificada; se consulta una vez por cada fallo de L1 |
 
 ## 4. ISA: opcodes y longitudes
 
@@ -114,6 +114,8 @@ La **tabla de páginas** tiene 16 entradas `VPN, P, PFN, dirty, ref`; todas empi
 | 11h | `MOV R,R2` | 4 | destino | registro fuente / 0 | `R = R2` | — |
 | 12h | `LD R,[VA]` | 4 | destino | VA baja / alta | `R = dato[VA]` (100–1DFh) | — |
 | 13h | `ST [VA],R` | 4 | fuente | VA baja / alta | `dato[VA] = R` (write-through) | — |
+| 14h | `LD R,[BX]` | 4 | destino | 0 / 0 | `R = dato[100h + BX]` | — |
+| 15h | `ST [BX],R` | 4 | fuente | 0 / 0 | `dato[100h + BX] = R` | — |
 | 20h | `ADD R,R2` | 4 | destino | segundo reg. / 0 | `R = R + R2` | ZF CF SF |
 | 21h | `SUB R,R2` | 4 | destino | segundo reg. / 0 | `R = R − R2` | ZF CF SF |
 | 22h | `CMP R,R2` | 4 | primero | segundo reg. / 0 | Solo flags de `R − R2` | ZF CF SF |
@@ -128,6 +130,8 @@ La **tabla de páginas** tiene 16 entradas `VPN, P, PFN, dirty, ref`; todas empi
 | 41h | `OUT R` | 4 | fuente | 0 / 0 | Escribe `R` en la celda del cursor del LCD | — |
 
 `FLAGS`: bit 0 = `ZF` (resultado 0), bit 1 = `CF` (acarreo en `ADD`/`INC`, préstamo en `SUB`/`CMP`/`DEC`), bit 2 = `SF` (copia del bit 7). Los cinco opcodes aritméticos actualizan los tres flags (también `CMP`). `PC += 4` salvo salto tomado, `HLT` y espera de `IN`. Los saltos solo aceptan destinos 000–0FCh múltiplos de 4. Las etiquetas del ensamblador se resuelven a direcciones absolutas; los números se escriben en hexadecimal con sufijo `h` y empiezan con dígito (`0A1h`, no `A1h`). El editor y el ensamblador (P11) señalan línea y columna de cada error.
+
+**Modos de direccionamiento:** inmediato (`#imm`), registro, directo (`[VA]`), indirecto por registro (`[BX]`, dirección efectiva `100h + BX`; con `BX > DFh` da `PROTECTION` sin modificar nada), absoluto en los saltos e implícito. El ensamblador acepta `MOV R,[…]` y `MOV […],R` como sinónimos de `LD` y `ST`. La tabla con ejemplos está en el [README](../README.md#modos-de-direccionamiento).
 
 ## 5. Palabra de control y buses
 
@@ -155,13 +159,13 @@ Palabra de control de cada operación (`1` activa, `0` inactiva):
 
 Dos emisores al mismo tiempo producen `BUS_CONTENTION` antes de escribir. En el tablero, el bloque de buses ([P05/P06](P05_BUS_CONTROL.md)) muestra cada ciclo con el formato `microetapa | bus | VA PA | emisor -> receptor | dato | R W C I E L KBD LCD | drivers`.
 
-**Micro-palabra completa por micro-paso ([P05b](P05B_MICROWORD.md)).** Además del registro de ciclo, la unidad de control emite 25 señales por pulso de reloj: Enable `En_PC En_MDR En_IR En_AX En_BX En_CX En_DX En_ALU En_MEM En_KBD`; Load `Ld_PC Ld_MAR Ld_MDR Ld_IR Ld_AX Ld_BX Ld_CX Ld_DX Ld_A Ld_FLG Ld_LCD`; Control `Mem_R Mem_W IO Inc_PC`. Cada instrucción es una secuencia T1…Tn (búsqueda: `En_PC,Ld_MAR` → `Mem_R,En_MEM,Ld_MDR` → `En_MDR,Ld_IR` → decodificar; ejecución; `PC+4`). En cada micro-paso conduce **un solo** buffer tri-estado y los otros nueve están en High-Z; el bloque **MICRO-PALABRA** de la hoja los ilumina y VerificarMicropalabraP05B lo comprueba en todos los programas.
+**Micro-palabra completa por micro-paso ([P05b](P05B_MICROWORD.md)).** Además del registro de ciclo, la unidad de control emite 25 señales por pulso de reloj: Enable `En_PC En_MDR En_IR En_AX En_BX En_CX En_DX En_ALU En_MEM En_KBD`; Load `Ld_PC Ld_MAR Ld_MDR Ld_IR Ld_AX Ld_BX Ld_CX Ld_DX Ld_A Ld_FLG Ld_LCD`; Control `Mem_R Mem_W IO Inc_PC`. Cada instrucción es una secuencia T1…Tn (búsqueda: `En_PC,Ld_MAR` → `Mem_R,En_MEM,Ld_MDR` → `En_MDR,Ld_IR` → decodificar; ejecución; `PC+4`). En cada micro-paso conduce **un solo** buffer tri-estado y los otros nueve están en High-Z; el bloque **MICRO-PALABRA** de la hoja los ilumina y VerificarMicropalabraP05B lo comprueba en todos los programas. La ecuación de cada uno de los 25 bits está en el [README](../README.md#micro-palabra-de-control-especificación-bit-a-bit).
 
 ## 6. Políticas
 
 - **Traducción.** Se valida región y permisos → se consulta la PTE → si `P=0` se registra `PAGE_FAULT` y se atiende → se traduce → caché → RAM. Tras la falta se reintenta **la misma** microoperación una sola vez; un efecto ya comprometido nunca se repite.
 - **Reemplazo CLOCK** sobre PFN 0–6, cursor inicial 0. Con marcos libres se usa el PFN libre menor. Si no hay: si `ref=1` se pone en 0 y el cursor avanza; el primer `ref=0` es la víctima y el cursor queda en el marco siguiente. Antes de reutilizar el marco se invalidan sus líneas en L1I, L1D y L2; si la víctima está `dirty` se copian sus 32 bytes al swap (*write-back*). La página nueva entra con `dirty=0, ref=0`; el acceso completado pone `ref=1` y, si fue escritura, `dirty=1`.
-- **Cachés.** Etiquetas físicas, línea de 4 bytes sin cruzar páginas. `ST` es *write-through* con *write-allocate*: en fallo se carga la línea y se actualizan L1D, L2 y RAM. La RAM es la fuente de verdad para el swap. El código es inmutable durante la ejecución. La E/S nunca pasa por caché. Los contadores cuentan un acceso por byte pedido por la CPU.
+- **Cachés.** Etiquetas físicas, línea de 8 bytes sin cruzar páginas; un fallo de L2 son 8 ciclos de lectura. `ST` es *write-through* con *write-allocate*: en fallo se carga la línea y se actualizan L1D, L2 y RAM. La RAM es la fuente de verdad para el swap. El código es inmutable durante la ejecución. La E/S nunca pasa por caché. Los contadores cuentan un acceso por byte pedido por la CPU.
 - **Teclado.** Cola FIFO circular de 8 bytes con `head`, `tail`, `count`. Con la cola llena el byte nuevo se **rechaza** (`KBD_FULL`) y la cola no cambia. `IN` con la cola vacía **espera** (`IN_EMPTY`): `PC`, registros y flags no cambian; al llegar una tecla, el mismo `IN` continúa.
 - **LCD.** 8 celdas (inicio con espacios) y un cursor 0–7. `OUT` escribe en la celda del cursor y avanza módulo 8: el octavo carácter llena la última celda y el noveno reemplaza la primera.
 - **Errores fatales** (detienen `PASO`/`EJECUTAR`, dejan `PC` en la instrucción y no comprometen nada): `VA_OUT_OF_RANGE`, `PC_OUT_OF_CODE`, `UNALIGNED_PC`, `PROTECTION`, `INVALID_OPCODE`, `INVALID_ENCODING`, `INVALID_REGISTER`, `INVALID_BRANCH_TARGET`, `BUS_CONTENTION`. Una falta de página válida **no** es un error.
@@ -181,6 +185,7 @@ Se parte de cero: libro recién descargado, sin tocar nada más.
 | **PAUSA** | Detiene la ejecución después de la instrucción en curso; **PASO** o **EJECUTAR** continúan. |
 | **RESET** | Deja la máquina como recién cargada. |
 | **VELOCIDAD** | Cambia la animación en este orden: normal → lenta → sin animación → rápida (vale para todos los bloques). |
+| **RETARDO** | Control deslizante, 0–2000 ms de pausa entre instrucciones al ejecutar. |
 | **TECLEAR** | Mete texto en la cola del teclado. |
 | Barra de navegación | PORTADA, VISTA GENERAL, CPU, DIAGRAMA, BUSES, PAGINAS, SWAP, CACHES, CACHE+PAG, EDITOR, TECLADO, LCD, DEMOS P15, ECO P16, MEMORIA P17, LOGS. |
 
@@ -264,11 +269,11 @@ Resultado: LCD = `HI` + seis espacios, `[100h] = 2`, 19 instrucciones (6 por car
 | 28 | 048h | `LD DX,[1A0h]` | ninguna (página residente) | — | fallo (la línea se desplazó) |
 | 29–30 | 04C–050h | `ST [101h],BX`, `HLT` | ninguna | — | fallo |
 
-Contadores finales (deducidos a mano y comprobados por `VerificarMemoriaP17`): **30** instrucciones, **11** faltas de página (10 páginas tocadas + la página 8 que vuelve), **4** reemplazos (11 − 7 marcos), **3** write-backs, L1D **3 aciertos / 10 fallos**, L1I **93 / 27**, L2 **6 / 31**, y `BX = A1h`: el dato modificado de la página 8 se recuperó del swap tras haber sido desalojado.
+Contadores finales (deducidos a mano y comprobados por `VerificarMemoriaP17`): **30** instrucciones, **11** faltas de página (10 páginas tocadas + la página 8 que vuelve), **4** reemplazos (11 − 7 marcos), **3** write-backs, L1D **3 aciertos / 10 fallos**, L1I **103 / 17**, L2 **6 / 21**, y `BX = A1h`: el dato modificado de la página 8 se recuperó del swap tras haber sido desalojado.
 
 ## 9. Verificación y mapa de módulos
 
-`VerificarTodo` ejecuta las 17 suites (P04–P18, P05b más la prueba de interfaz) y `scripts/Test-Workbook.ps1` repite lo mismo sin interfaz y comprueba que `programs/*.asm` coincidan con el código del libro. Detalle por suite en [tests/README.md](../tests/README.md).
+`VerificarTodo` ejecuta las 18 suites (P04–P18, P05b, la prueba de interfaz y la de las hojas por video) y `scripts/Test-Workbook.ps1` repite lo mismo sin interfaz y comprueba que `programs/*.asm` coincidan con el código del libro. Detalle por suite en [tests/README.md](../tests/README.md).
 
 | Capa | Módulos (`src/vba/`) | Guía |
 | --- | --- | --- |
@@ -282,5 +287,7 @@ Contadores finales (deducidos a mano y comprobados por `VerificarMemoriaP17`): *
 | Teclado y LCD | `LcaKeyboard`, `LcaLcd` | [P13](P13_KEYBOARD.md), [P14](P14_LCD.md) |
 | Demostraciones | `LcaArith`, `LcaEcho`, `LcaMemDemo` | [P15](P15_ARITHMETIC_DEMO.md), [P16](P16_ECHO_DEMO.md), [P17](P17_MEMORY_DEMO.md) |
 | Interfaz | `LcaLayout`, `LcaFlow`, `LcaControls`, `Lca*Panel` | [P04](P04_INTERFACE.md), [P18](P18_CONTROLS.md) |
+
+Computación cuántica: [teoría, hardware y Qiskit](CUANTICA_ES.md).
 
 [Contrato de diseño original (P02)](ARQUITECTURA_ES.md) · [English version of the design contract](ARCHITECTURE.md) · [English technical documentation](TECHNICAL_DOCUMENTATION_EN.md)

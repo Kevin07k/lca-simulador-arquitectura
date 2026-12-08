@@ -3,12 +3,11 @@ Option Explicit
 
 ' Video sheets 5 and 6: keyboard / LCD and the program manager (create, save, edit, delete, run).
 ' User programs persist in two hidden columns of sheet 6, so they are kept when the workbook is saved.
-Public Const VD_MAX_PROGRAMS As Long = 12
+Public Const VD_MAX_PROGRAMS As Long = 16
 Private Const STORE_COL As Long = 200
 Private Const KEY_ROWS As String = "1234567890|QWERTYUIOP|ASDFGHJKL|ZXCVBNM."
 
 Private mSelected As String
-Private mCatalog As Long
 Private mMessage As String
 
 ' --- Sheet 5: keyboard and LCD --------------------------------------------------------------------
@@ -167,6 +166,22 @@ Public Function VdProgGuardar(ByVal name As String, ByVal source As String) As B
     VdProgGuardar = True
 End Function
 
+' Adds every catalogue program that is missing by name. Never overwrites an edited one.
+Public Function VdSembrarCatalogo() As Long
+    Dim i As Long, k As Long, source As Variant, text As String, name As String
+    For i = 1 To LCA_PROGRAM_COUNT - 1
+        name = Left$(LcaProgramaNombre(i), 24)
+        If VdProgIndice(name) = 0 Then
+            source = LcaProgramaFuente(i)
+            text = vbNullString
+            For k = LBound(source) To UBound(source)
+                text = text & IIf(k > LBound(source), vbLf, vbNullString) & CStr(source(k))
+            Next k
+            If VdProgGuardar(name, text) Then VdSembrarCatalogo = VdSembrarCatalogo + 1
+        End If
+    Next i
+End Function
+
 ' DELETE.
 Public Function VdProgBorrar(ByVal name As String) As Boolean
     Dim i As Long
@@ -192,11 +207,11 @@ End Function
 Public Sub VdConstruir6()
     Dim ws As Worksheet, i As Long, s As Shape
     Set ws = VdMarco(6, "6. PROGRAMAS: crear, guardar, editar, borrar y ejecutar", _
-                     Array("NUEVO", "Vd6Nuevo", "GUARDAR", "Vd6Guardar", "BORRAR", "Vd6Borrar", "VER CATALOGO >", "Vd6Catalogo", _
+                     Array("NUEVO", "Vd6Nuevo", "GUARDAR", "Vd6Guardar", "BORRAR", "Vd6Borrar", "RESTAURAR", "Vd6Restaurar", _
                            "ENSAMBLAR+CARGAR", "Vd6Cargar", "PASO", "Vd6Paso", "EJECUTAR", "Vd6Ejecutar", "RESET", "Vd6Reset"))
     Call VdBox(ws, "V_dirt", 24, 104, 210, 22, "MIS PROGRAMAS", VC_LINE, VC_INK, 10)
     For i = 1 To VD_MAX_PROGRAMS
-        VdRelieve VdBox(ws, "V_prog" & CStr(i), 24, 130 + (i - 1) * 35.5, 210, 30, "", VC_OFF, VC_MUTED, 10, "Vd6Abrir")
+        VdRelieve VdBox(ws, "V_prog" & CStr(i), 24, 130 + (i - 1) * 26.7, 210, 24, "", VC_OFF, VC_MUTED, 9, "Vd6Abrir")
     Next i
     Call VdBox(ws, "V_namet", 250, 104, 80, 26, "NOMBRE:", VC_LINE, VC_INK, 10)
     Call VdBox(ws, "V_nombre", 334, 104, 256, 26, "MI PROGRAMA", VC_PANEL, VC_AM, 12, "", 1, VC_AM)
@@ -213,6 +228,12 @@ Public Sub VdConstruir6()
     VdRelieve VdBox(ws, "V_cpu", 928, 134, 148, 260, "", VC_PCB, VC_INK, 11, "VdIr1", 5, VC_GOLD)
     Call VdBox(ws, "V_msg", 928, 404, 148, 152, "", VC_PANEL, VC_AM, 10)
     ws.Range(ws.Columns(STORE_COL), ws.Columns(STORE_COL + 1)).Hidden = True
+    ' First build only: the catalogue programs become ordinary entries, so they can be edited and deleted.
+    ' The mark in row 1 keeps a later rebuild from bringing back what the user removed.
+    If CStr(StoreCell(0, 0).Value) <> "SEMBRADO" Then
+        VdSembrarCatalogo
+        StoreCell(0, 0).Value = "SEMBRADO"
+    End If
 End Sub
 
 Public Sub VdRefrescar6(ByVal ws As Worksheet)
@@ -317,17 +338,12 @@ Public Sub Vd6Borrar()
     VdRefrescarHoja 6
 End Sub
 
-' Shows the next program of the built-in catalogue in the editor (save it to make your own copy).
-Public Sub Vd6Catalogo()
-    Dim source As Variant, i As Long, text As String
-    mCatalog = mCatalog Mod (LCA_PROGRAM_COUNT - 1) + 1
-    source = LcaProgramaFuente(mCatalog)
-    For i = LBound(source) To UBound(source)
-        text = text & CStr(source(i)) & vbLf
-    Next i
-    mSelected = ""
-    mMessage = "Catalogo " & CStr(mCatalog) & " de " & CStr(LCA_PROGRAM_COUNT - 1)
-    SetEditor "COPIA " & CStr(mCatalog), text
+' Brings back the catalogue programs that were deleted.
+Public Sub Vd6Restaurar()
+    Dim n As Long
+    n = VdSembrarCatalogo()
+    mMessage = "Catalogo: " & CStr(n) & " programa(s) restaurado(s)"
+    If n > 0 Then GuardarLibro
     VdRefrescarHoja 6
 End Sub
 

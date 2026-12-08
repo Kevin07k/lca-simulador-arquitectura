@@ -30,7 +30,7 @@ Public Type LcaPathStep
     L1Misses As Long
     L2Hits As Long
     L2Misses As Long
-    RamCycles As Long           ' external RAM bus cycles: 4 per line fill + 1 per ST
+    RamCycles As Long           ' external RAM bus cycles: 8 per line fill + 1 per ST
     Failed As Boolean
     Outcome As String
 End Type
@@ -61,7 +61,7 @@ Public Sub CachePathReset()
 End Sub
 
 ' Instruction fetch of four bytes through L1I. All four translations (and any page fault)
-' complete before the first cache lookup; an L2 miss emits the four RAM fill cycles.
+' complete before the first cache lookup; an L2 miss emits the eight RAM fill cycles.
 Public Sub CachePathFetchFour(ByVal va As Long)
     Dim pa As Long, i As Long, value As Byte
     Dim errNo As Long, errSrc As String, errText As String
@@ -142,7 +142,7 @@ End Sub
 
 ' --- Reproducible P10 scenario (shared by the panel and VerificarCachePaginacionP10) -------
 ' Backing image: VPN0 code 10 00 2A 00; data VPN8..14 byte = VPN + offset; AX = A5h.
-' Data reads use offsets >= 4 so the dirty VPN8 line stays in L2 index 0 until step 11.
+' Data reads use offsets >= 8 so the dirty VPN8 line stays in L2 index 0 until step 11.
 
 Public Sub CachePathScenarioReset()
     Dim vpn As Long, offset As Long
@@ -167,11 +167,11 @@ Public Function CachePathScenarioStep(ByVal stepIndex As Long) As String
         Case 0, 10: CachePathFetchFour &H0
         Case 1: CachePathStoreByte &H100, LcaAX
         Case 2, 11: value = CachePathReadByte(&H100)
-        Case 3, 6: value = CachePathReadByte(&H124)
-        Case 4: value = CachePathReadByte(&H148)
-        Case 5: value = CachePathReadByte(&H16C)
-        Case 7: value = CachePathReadByte(&H190)
-        Case 8: value = CachePathReadByte(&H1B4)
+        Case 3, 6: value = CachePathReadByte(&H128)
+        Case 4: value = CachePathReadByte(&H150)
+        Case 5: value = CachePathReadByte(&H178)
+        Case 7: value = CachePathReadByte(&H188)
+        Case 8: value = CachePathReadByte(&H1B0)
         Case 9: value = CachePathReadByte(&H1D8)
         Case 12: value = CachePathReadByte(&H1E8)
         Case Else: Err.Raise LCA_ERR_CACHE_PATH, "LcaCachePath", "SCENARIO_STEP"
@@ -181,15 +181,15 @@ End Function
 
 Public Function CachePathScenarioText(ByVal stepIndex As Long) As String
     Select Case stepIndex
-        Case 0: CachePathScenarioText = "FETCH 000h: fallo de pagina, VPN0 -> PFN0; L1I 1 miss + 3 hits, L2 llena 00-03h."
+        Case 0: CachePathScenarioText = "FETCH 000h: fallo de pagina, VPN0 -> PFN0; L1I 1 miss + 3 hits, L2 llena 00-07h."
         Case 1: CachePathScenarioText = "ST 100h = A5h: VPN8 -> PFN1, write-allocate + write-through; RAM[20h] = A5h, dirty = 1."
         Case 2: CachePathScenarioText = "READ 100h: L1D HIT, sin ciclo de RAM / no RAM cycle."
-        Case 3: CachePathScenarioText = "READ 124h: VPN9 -> PFN2."
-        Case 4: CachePathScenarioText = "READ 148h: VPN10 -> PFN3."
-        Case 5: CachePathScenarioText = "READ 16Ch: VPN11 -> PFN4; sobrescribe la linea 1 de L1D."
-        Case 6: CachePathScenarioText = "READ 124h otra vez: L1D miss por conflicto, L2 HIT."
-        Case 7: CachePathScenarioText = "READ 190h: VPN12 -> PFN5."
-        Case 8: CachePathScenarioText = "READ 1B4h: VPN13 -> PFN6. Los siete marcos estan llenos."
+        Case 3: CachePathScenarioText = "READ 128h: VPN9 -> PFN2."
+        Case 4: CachePathScenarioText = "READ 150h: VPN10 -> PFN3."
+        Case 5: CachePathScenarioText = "READ 178h: VPN11 -> PFN4; reemplaza la unica linea de L1D."
+        Case 6: CachePathScenarioText = "READ 128h otra vez: L1D miss por conflicto, L2 HIT."
+        Case 7: CachePathScenarioText = "READ 188h: VPN12 -> PFN5."
+        Case 8: CachePathScenarioText = "READ 1B0h: VPN13 -> PFN6. Los siete marcos estan llenos."
         Case 9: CachePathScenarioText = "READ 1D8h: octava pagina; CLOCK expulsa VPN0 (limpia) e invalida su linea L1I."
         Case 10: CachePathScenarioText = "FETCH 000h: expulsa VPN8 (dirty) de PFN1, invalida su linea L2 (A5h) y escribe 32 B a swap. IR = 10h, no A5h."
         Case 11: CachePathScenarioText = "READ 100h: VPN8 vuelve desde swap a PFN2 y devuelve A5h (dato modificado recuperado)."
@@ -268,7 +268,7 @@ Private Sub EndStep(ByVal writeCycles As Long)
         .L1Misses = CacheMisses(l1) - mBase(4)
         .L2Hits = CacheHits(LCA_CACHE_L2) - mBase(5)
         .L2Misses = CacheMisses(LCA_CACHE_L2) - mBase(6)
-        .RamCycles = 4 * (CacheRamFills() - mBase(7)) + writeCycles
+        .RamCycles = LCA_CACHE_LINE_BYTES * (CacheRamFills() - mBase(7)) + writeCycles
         If .PA >= 0 Then .PFN = .PA \ 32
         .Outcome = "OK"
     End With

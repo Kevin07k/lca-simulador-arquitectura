@@ -15,6 +15,8 @@ Private Const PACKET As Long = 10040319      ' RGB(255, 51, 153)
 Private Const TRAIL_COUNT As Long = 3
 Private mSpeed As Long
 Private mSpeedSet As Boolean
+Private mDelayMs As Long                     ' extra pause between instructions of RUN, 0..2000 ms
+Public Const FLOW_MAX_DELAY_MS As Long = 2000
 
 Private Sub EnsureSpeed()
     If Not mSpeedSet Then
@@ -65,6 +67,20 @@ Public Sub FlowPause(ByVal ticks As Long)
     If FlowSpeed() = 0 Then Exit Sub
     DoEvents
     Sleep TickMs() * ticks
+End Sub
+
+Public Function FlowDelayMs() As Long
+    FlowDelayMs = mDelayMs
+End Function
+
+Public Sub FlowSetDelayMs(ByVal value As Long)
+    If value < 0 Then value = 0
+    If value > FLOW_MAX_DELAY_MS Then value = FLOW_MAX_DELAY_MS
+    mDelayMs = value
+End Sub
+
+Public Sub FlowSleepMs(ByVal ms As Long)
+    If ms > 0 Then Sleep ms
 End Sub
 
 ' Centre of an anchor in sheet points.

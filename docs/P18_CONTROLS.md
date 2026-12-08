@@ -19,6 +19,7 @@ One set of controls for the whole simulator, on the bar of the **P12 machine** b
 | **PAUSA / PAUSE** | The running RUN stops after the instruction in progress; the state shows **EN PAUSA \| paso n**. **Esc** does the same. PASO advances one instruction from there, and EJECUTAR continues to the same result as an uninterrupted run. A PAUSA click made while nothing runs is forgotten by the next RUN. |
 | **RESET** | Restores the loaded program and the whole machine: CPU, buses, RAM, caches, page table, swap, keyboard and LCD. |
 | **VELOCIDAD** | One shared animation speed for every block: normal → slow → off → fast. |
+| **RETARDO** | Slider (0–2000 ms): extra pause between instructions during a run. / Pausa entre instrucciones al ejecutar. |
 | **Team identity** | `Equipo LCA: Kevin (@Kevin07k) y Javier (@Javiertorricos)` on the machine bar, as on the cover. |
 | **Navigation and logs** | The navigation bar goes to every block (P04–P17 and **LOGS**), and every block has a **< MAQUINA** button. The Logs sheet holds the full traces. |
 

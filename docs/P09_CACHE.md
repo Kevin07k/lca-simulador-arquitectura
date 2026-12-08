@@ -9,14 +9,14 @@
 
 | Level | Size | Lines | Notes |
 | --- | --- | --- | --- |
-| L1I | 8 B | 2 | Instruction fetches (`LCA_CACHE_FETCH`) |
-| L1D | 8 B | 2 | Data loads/stores (`LCA_CACHE_DATA`) |
-| L2 | 32 B | 8 | Unified, consulted on every L1 miss |
+| L1I | 8 B | 1 | Instruction fetches (`LCA_CACHE_FETCH`) |
+| L1D | 8 B | 1 | Data loads/stores (`LCA_CACHE_DATA`) |
+| L2 | 32 B | 4 | Unified, consulted on every L1 miss |
 
 ## Policy (documented as required)
 
-- Tags are **physical**. `line = PA \ 4`, `index = line Mod lines`, `tag = line \ lines`. Lines never cross a 32-byte frame.
-- Direct mapped, replacement by overwrite. An L1 miss queries L2; an L2 miss reads the whole 4-byte line from RAM (`CacheLastFillPA` reports the base address so the bus layer can emit the four READ cycles; a hit creates no external cycle).
+- Tags are **physical**. `line = PA \ 8`, `index = line Mod lines`, `tag = line \ lines`. Lines never cross a 32-byte frame.
+- Direct mapped, replacement by overwrite. An L1 miss queries L2; an L2 miss reads the whole 8-byte line from RAM (`CacheLastFillPA` reports the base address so the bus layer can emit the eight READ cycles; a hit creates no external cycle).
 - Counters change once per **CPU-requested byte**, never per fill byte. L1I and L1D keep separate hit/miss; L2 counts one query per L1 miss.
 - Writes (`CacheWrite`) are **write-through, write-allocate**: on an L1D miss the line is loaded first, then L1D, L2 (if resident) and RAM are updated, in that order after validation. L1I is kept coherent without counting an access, so a stored byte is never fetched stale.
 - `CacheInvalidateFrame(pfn)` drops every line of that frame in all three caches (used before P08 reuses a PFN); `CacheReset` invalidates everything and zeroes counters, fills and trace.
@@ -62,14 +62,14 @@ P09 works with physical addresses only. Translation, page faults, frame invalida
 
 | Nivel | Tamaño | Líneas | Notas |
 | --- | --- | --- | --- |
-| L1I | 8 B | 2 | Fetch de instrucciones (`LCA_CACHE_FETCH`) |
-| L1D | 8 B | 2 | Lecturas/escrituras de datos (`LCA_CACHE_DATA`) |
-| L2 | 32 B | 8 | Unificada, consultada en cada fallo de L1 |
+| L1I | 8 B | 1 | Fetch de instrucciones (`LCA_CACHE_FETCH`) |
+| L1D | 8 B | 1 | Lecturas/escrituras de datos (`LCA_CACHE_DATA`) |
+| L2 | 32 B | 4 | Unificada, consultada en cada fallo de L1 |
 
 ## Política (documentada)
 
-- Etiquetas **físicas**. `línea = PA \ 4`, `índice = línea Mod líneas`, `etiqueta = línea \ líneas`. Ninguna línea cruza un marco de 32 bytes.
-- Mapeo directo y reemplazo por sobrescritura. Un fallo de L1 consulta L2; un fallo de L2 lee la línea completa de 4 bytes de RAM (`CacheLastFillPA` informa la dirección base para que la capa de bus emita las cuatro lecturas; un acierto no genera ciclo externo).
+- Etiquetas **físicas**. `línea = PA \ 8`, `índice = línea Mod líneas`, `etiqueta = línea \ líneas`. Ninguna línea cruza un marco de 32 bytes.
+- Mapeo directo y reemplazo por sobrescritura. Un fallo de L1 consulta L2; un fallo de L2 lee la línea completa de 8 bytes de RAM (`CacheLastFillPA` informa la dirección base para que la capa de bus emita las ocho lecturas; un acierto no genera ciclo externo).
 - Los contadores cambian una vez por **byte pedido por la CPU**, no por byte de relleno. L1I y L1D llevan hit/miss separados; L2 cuenta una consulta por fallo de L1.
 - Las escrituras (`CacheWrite`) son **write-through con write-allocate**: en fallo de L1D se carga la línea y luego se actualizan L1D, L2 (si está presente) y RAM, tras validar. L1I se mantiene coherente sin contar acceso, así que nunca se lee un byte escrito desactualizado.
 - `CacheInvalidateFrame(pfn)` elimina las líneas de ese marco en las tres cachés (antes de que P08 reutilice un PFN); `CacheReset` invalida todo y pone en cero contadores, rellenos y traza.

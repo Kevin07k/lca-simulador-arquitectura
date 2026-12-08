@@ -4,7 +4,7 @@
 
 <img src="assets/lca-chip.png" alt="Logo LCA de chip azul" width="160">
 
-Proyecto del segundo parcial de Arquitectura de Computadoras (SIS-131), desarrollado por el equipo **LCA**: Kevin y Javier. **Versión 1.0.**
+Proyecto final de Arquitectura de Computadoras (SIS-131), desarrollado por el equipo **LCA**: Kevin y Javier. **Versión 1.0.**
 
 ## Objetivo
 
@@ -46,7 +46,7 @@ flowchart LR
     end
     CPU -->|"VA 9 bits"| MMU["MMU / tabla de páginas<br/>16 PTE"]
     MMU -->|"P = 0"| PAG["Fallo de página<br/>CLOCK + swap"]
-    PAG <--> SWAP[("Swap")]
+    PAG <--> SWAP[("Swap<br/>15 x 32 B")]
     MMU -->|"PA 8 bits"| L1I["L1I 8 B"]
     MMU -->|"PA 8 bits"| L1D["L1D 8 B"]
     L1I --> L2["L2 32 B"]
@@ -57,14 +57,138 @@ flowchart LR
     CPU -->|"OUT · Ld_LCD"| LCD["LCD 8x1<br/>video 8 B (E8–EFh)"]
 ```
 
+### Camino de datos: quién conduce y quién carga
+
 ```mermaid
-flowchart LR
-    F["FETCH<br/>En_PC,Ld_MAR → Mem_R,En_MEM,Ld_MDR → En_MDR,Ld_IR"] --> D["DECODE"] --> E["EXECUTE<br/>un solo En_* por micro-paso"] --> S["PC + 4<br/>Ld_PC, Inc_PC"]
+flowchart TB
+    BUS{{"BUS INTERNO de 8 bits (direcciones: 9 bits)"}}
+    PC["PC"] -->|En_PC| BUS
+    IR["IR"] -->|En_IR| BUS
+    MDR["MDR"] -->|En_MDR| BUS
+    R["AX BX CX DX"] -->|"En_AX…En_DX"| BUS
+    ALU["ALU"] -->|En_ALU| BUS
+    MEM["Caché / RAM"] -->|En_MEM| BUS
+    KBD["Teclado"] -->|En_KBD| BUS
+    BUS -->|Ld_PC| PC
+    BUS -->|Ld_IR| IR
+    BUS -->|Ld_MDR| MDR
+    BUS -->|Ld_MAR| MAR["MAR"]
+    BUS -->|"Ld_AX…Ld_DX"| R
+    BUS -->|Ld_A| A["Latch A"]
+    BUS -->|Ld_LCD| LCD["LCD"]
+    A --> ALU
+    R -.->|"puerto del banco (operando B)"| ALU
+    ALU -->|Ld_FLG| F["ZF CF SF"]
+    INC["PC + 4"] -->|"Inc_PC, Ld_PC"| PC
 ```
 
-**Memoria.** Virtual de 512 B (16 páginas de 32 B, VPN 0–15) y física de 256 B (8 marcos de 32 B, PFN 0–7). Siete marcos (PFN 0–6) reciben las 15 páginas de código y datos y se reemplazan con **CLOCK**, una aproximación de LRU con bit de referencia, que guarda la víctima en el swap si está modificada (*dirty*). El octavo marco (PFN 7) es el espacio de E/S: cola del teclado en E0–E7h y video del LCD en E8–EFh, de modo que el teclado y la pantalla ocupan 8 bytes reales de la RAM. La VPN 15 es la página de E/S y no se reemplaza. Las cachés usan líneas de 4 bytes y mapeo directo: L1I 2 líneas (8 B), L1D 2 líneas (8 B) y L2 8 líneas (32 B).
+### Ciclo de instrucción: cuatro fases
 
-**Micro-palabra de control.** En cada micro-paso del reloj la unidad de control emite 25 señales: **Enable** `En_PC En_MDR En_IR En_AX En_BX En_CX En_DX En_ALU En_MEM En_KBD`; **Load** `Ld_PC Ld_MAR Ld_MDR Ld_IR Ld_AX Ld_BX Ld_CX Ld_DX Ld_A Ld_FLG Ld_LCD`; **Control** `Mem_R Mem_W IO Inc_PC`. Regla física: en cada micro-paso conduce **un solo** buffer tri-estado y los otros nueve están en **High-Z**; sin ningún `En_*` el bus flota. El bloque **MICRO-PALABRA** de la hoja ilumina qué buffers conducen y cuáles están en High-Z, y `VerificarMicropalabraP05B` lo comprueba. Detalle en [P05b](docs/P05B_MICROWORD.md).
+```mermaid
+flowchart LR
+    F["FETCH (T1–T3)<br/>En_PC,Ld_MAR → Mem_R,En_MEM,Ld_MDR → En_MDR,Ld_IR"] --> D["DECODE (T4)<br/>valida opcode y campos"] --> E["EXECUTE (T5…)<br/>un solo En_* por micro-paso"] --> S["STORE<br/>registro o memoria, banderas<br/>PC + 4: Ld_PC, Inc_PC"]
+    D -. "error" .-> X["PARA y avisa:<br/>PC queda en la instrucción"]
+```
+
+## Micro-palabra de control: especificación bit a bit
+
+En cada micro-paso `T` del reloj la unidad de control emite un vector `W(T) = (w0, w1, …, w24) ∈ {0,1}^25`. En la hoja se escribe en tres grupos: `w0…w9` (Enable), `w10…w20` (Load) y `w21…w24` (Control).
+
+**Notación.** `·` = AND, `∨` = OR, `¬` = NOT, `[p]` = 1 si `p` es cierto. `r` = campo R de la instrucción, `x` = campo X, `i = 0…3` = AX, BX, CX, DX. Clases de opcode: `MOVI`={10h}, `MOVR`={11h}, `DIR`={12h,13h}, `IND`={14h,15h}, `LOAD`={12h,14h}, `STORE`={13h,15h}, `ALU`={20h–24h}, `WB`={20h,21h,23h,24h}, `J`={30h–34h}, `IN`={40h}, `OUT`={41h}. Condición de salto `c = JMP ∨ JZ·ZF ∨ JNZ·¬ZF ∨ JC·CF ∨ JS·SF`. `K` = [la cola del teclado no está vacía]. `U` = micro-paso de actualización del PC, que es el último de toda instrucción salvo `HLT`, un salto tomado y un `IN` que espera.
+
+| Bit | Señal | Ecuación | Qué hace cuando vale 1 |
+| --- | --- | --- | --- |
+| w0 | `En_PC` | `T1` | PC conduce el bus |
+| w1 | `En_MDR` | `T3 ∨ T7·(LOAD ∨ STORE)` | MDR conduce el bus |
+| w2 | `En_IR` | `T5·(MOVI ∨ DIR ∨ J·c)` | El operando de IR conduce el bus |
+| w3 | `En_AX` | `En_R(0)` | AX conduce el bus |
+| w4 | `En_BX` | `En_R(1) ∨ T5·IND` | BX conduce el bus (también como registro base) |
+| w5 | `En_CX` | `En_R(2)` | CX conduce el bus |
+| w6 | `En_DX` | `En_R(3)` | DX conduce el bus |
+| w7 | `En_ALU` | `T6·WB` | El resultado de la ALU conduce el bus |
+| w8 | `En_MEM` | `T2 ∨ T6·LOAD` | La caché o la RAM conducen el bus |
+| w9 | `En_KBD` | `T5·IN·K` | El teclado conduce el bus |
+| w10 | `Ld_PC` | `T5·J·c ∨ U` | PC captura (del bus o del incrementador) |
+| w11 | `Ld_MAR` | `T1 ∨ T5·(DIR ∨ IND)` | MAR captura la dirección |
+| w12 | `Ld_MDR` | `T2 ∨ T6·(LOAD ∨ STORE)` | MDR captura el dato |
+| w13 | `Ld_IR` | `T3` | IR captura la instrucción |
+| w14 | `Ld_AX` | `Ld_R(0)` | AX captura el bus |
+| w15 | `Ld_BX` | `Ld_R(1)` | BX captura el bus |
+| w16 | `Ld_CX` | `Ld_R(2)` | CX captura el bus |
+| w17 | `Ld_DX` | `Ld_R(3)` | DX captura el bus |
+| w18 | `Ld_A` | `T5·ALU` | El latch A de la ALU captura el primer operando |
+| w19 | `Ld_FLG` | `T6·ALU` | ZF, CF y SF capturan las banderas de la ALU |
+| w20 | `Ld_LCD` | `T5·OUT` | El LCD captura el bus en la celda del cursor |
+| w21 | `Mem_R` | `T2 ∨ T6·LOAD ∨ T5·IN` | Ciclo de lectura |
+| w22 | `Mem_W` | `T7·STORE ∨ T5·OUT` | Ciclo de escritura |
+| w23 | `IO` | `T5·(IN ∨ OUT)` | El ciclo va a E/S y no a memoria |
+| w24 | `Inc_PC` | `U` | PC toma `PC + 4` del incrementador |
+
+con `En_R(i) = T5·(MOVR·[x=i] ∨ (ALU ∨ OUT)·[r=i]) ∨ T6·STORE·[r=i]` y `Ld_R(i) = [r=i]·(T5·(MOVI ∨ MOVR ∨ IN·K) ∨ T6·WB ∨ T7·LOAD)`.
+
+**Invariantes**, comprobadas en cada micro-paso por `MicroCheckRules`:
+
+1. Un solo emisor: `w0 + w1 + … + w9 ≤ 1`. Los demás buffers están en **High-Z**.
+2. Valor del bus: `B = Dk` si `wk = 1` (`k ≤ 9`); `B = Z` si la suma es 0.
+3. `w21 · w22 = 0`.
+4. Todo Load salvo `Ld_FLG` necesita una fuente: un `En_*` o `Inc_PC`. `Inc_PC = 1` exige que la suma de los `En_*` sea 0.
+5. Registro con Load `l` y valor `Q`: `Q(t+1) = l·D + (1 − l)·Q(t)`.
+
+## Memoria
+
+Datos de 8 bits. Dirección virtual (VA) de 9 bits (512 B), dirección física (PA) de 8 bits (256 B), páginas de 32 B: `VPN = VA >> 5`, `d = VA & 1Fh`, `PA = PFN·32 + d`.
+
+### Mapa de memoria virtual
+
+| VA | VPN | Uso | Acceso |
+| --- | --- | --- | --- |
+| 000–0FFh | 0–7 | Código (64 instrucciones) | Solo fetch |
+| 100–1DFh | 8–14 | Datos (224 B) | Lectura y escritura |
+| 1E0–1E7h | 15 | Teclado | Solo `IN` |
+| 1E8–1EFh | 15 | LCD | Solo `OUT` |
+| 1F0–1FFh | 15 | Reserva de E/S | Ninguno |
+
+### Mapa de memoria física
+
+| PA | PFN | Uso |
+| --- | --- | --- |
+| 00–DFh | 0–6 | Siete marcos para las 15 páginas de código y datos |
+| E0–E7h | 7 | Cola circular del teclado (8 B) |
+| E8–EFh | 7 | Memoria de video del LCD (8 B) |
+| F0–FFh | 7 | Reserva |
+
+### Política de reemplazo de páginas: CLOCK
+
+La tabla tiene 16 entradas `VPN, P, PFN, dirty, ref`. Con `P = 0` hay **fallo de página**. CLOCK es una aproximación de LRU: un puntero `h` recorre los marcos 0–6.
+
+```mermaid
+flowchart TD
+    A["Fallo de página"] --> B{"¿Marco libre?"}
+    B -- sí --> L["Usar el PFN libre menor"]
+    B -- no --> C{"ref del marco h = 1?"}
+    C -- sí --> D["ref = 0<br/>h = (h + 1) mod 7"] --> C
+    C -- no --> V["Víctima = marco h<br/>h = (h + 1) mod 7"]
+    V --> I["Invalidar sus líneas en L1I, L1D y L2"]
+    I --> W{"dirty = 1?"}
+    W -- sí --> S["Copiar 32 B al swap"] --> N
+    W -- no --> N["Traer la página del swap<br/>P = 1, dirty = 0"]
+    L --> N
+    N --> R["Reintentar el mismo acceso:<br/>ref = 1, dirty = 1 si escribe"]
+```
+
+La víctima nunca es el PFN 7: la E/S no se pagina.
+
+### Cachés
+
+Mapeo directo, líneas de **8 bytes**, etiquetas físicas: `línea = PA >> 3`, `índice = línea mod N`, `etiqueta = línea div N`.
+
+| Caché | N líneas | Tamaño | Contenido |
+| --- | --- | --- | --- |
+| L1I | 1 | 8 B | Instrucciones |
+| L1D | 1 | 8 B | Datos |
+| L2 | 4 | 32 B | Unificada |
+
+Las escrituras son *write-through* con *write-allocate*. Un fallo en L2 cuesta 8 ciclos de lectura en el bus externo. Tasa de aciertos = `hits / (hits + misses)`.
 
 ## Hojas por video
 
@@ -77,7 +201,7 @@ Una hoja por cada par de videos del examen. Las hojas 1 a 6 leen y modifican **l
 | 3 Cache | Líneas L1I, L1D y L2, aciertos y fallos | Bucle que relee `[100h]` |
 | 4 Memoria Virtual | 16 páginas, 8 marcos, CLOCK y swap | Programa MEMORIA |
 | 5 Teclado y LCD | Teclado, cola circular y LCD 8x1 | Programa ECO |
-| 6 Programas | **Crear, guardar, editar, borrar y ejecutar** (hasta 12, se guardan en el libro) | Catálogo |
+| 6 Programas | **Crear, guardar, editar, borrar y ejecutar** (hasta 16, se guardan en el libro; el catálogo también se edita) | Catálogo |
 | 7 Kanban y Git | Tarjetas que avanzan al usar las otras hojas y ramas | Árbol de commits |
 | 8 Cuantica | Estado de Bell, 1024 mediciones y resultado en el LCD | H + CNOT |
 
@@ -89,42 +213,133 @@ La hoja 8 es una simulación educativa en VBA; no sustituye al script de Qiskit.
 
 ## Tabla de la ISA
 
-Todas las instrucciones miden 4 bytes `[opcode, R, X, H]`. `R` = registro (0 AX, 1 BX, 2 CX, 3 DX); la dirección del operando es `256·H + X`.
+Todas las instrucciones miden 4 bytes `[opcode, R, X, H]`. `R` = registro (0 AX, 1 BX, 2 CX, 3 DX); la dirección del operando es `256·H + X`. Los campos sin uso valen 0.
 
-| Opcode | Mnemónico | Efecto | Flags |
-| --- | --- | --- | --- |
-| 00h | `NOP` | Avanza | — |
-| 01h | `HLT` | Detiene la ejecución | — |
-| 10h | `MOV R,#imm` | `R = imm` | — |
-| 11h | `MOV R,R2` | `R = R2` | — |
-| 12h | `LD R,[VA]` | `R = dato[VA]` | — |
-| 13h | `ST [VA],R` | `dato[VA] = R` | — |
-| 20h | `ADD R,R2` | `R = R + R2` | ZF CF SF |
-| 21h | `SUB R,R2` | `R = R − R2` | ZF CF SF |
-| 22h | `CMP R,R2` | Solo flags de `R − R2` | ZF CF SF |
-| 23h | `INC R` | `R = R + 1` | ZF CF SF |
-| 24h | `DEC R` | `R = R − 1` | ZF CF SF |
-| 30h | `JMP VA` | `PC = VA` | — |
-| 31h | `JZ VA` | Salta si `ZF = 1` | — |
-| 32h | `JNZ VA` | Salta si `ZF = 0` | — |
-| 33h | `JC VA` | Salta si `CF = 1` | — |
-| 34h | `JS VA` | Salta si `SF = 1` | — |
-| 40h | `IN R` | Lee la tecla más antigua del teclado (cola vacía: espera) | — |
-| 41h | `OUT R` | Escribe `R` en el LCD | — |
+| Opcode | Mnemónico | Modo | Efecto | Flags |
+| --- | --- | --- | --- | --- |
+| 00h | `NOP` | implícito | Avanza | — |
+| 01h | `HLT` | implícito | Detiene la ejecución | — |
+| 10h | `MOV R,#imm` | inmediato | `R = imm` | — |
+| 11h | `MOV R,R2` | registro | `R = R2` | — |
+| 12h | `LD R,[VA]` · `MOV R,[VA]` | directo | `R = dato[VA]` | — |
+| 13h | `ST [VA],R` · `MOV [VA],R` | directo | `dato[VA] = R` | — |
+| 14h | `LD R,[BX]` · `MOV R,[BX]` | indirecto por registro | `R = dato[100h + BX]` | — |
+| 15h | `ST [BX],R` · `MOV [BX],R` | indirecto por registro | `dato[100h + BX] = R` | — |
+| 20h | `ADD R,R2` | registro | `R = R + R2` | ZF CF SF |
+| 21h | `SUB R,R2` | registro | `R = R − R2` | ZF CF SF |
+| 22h | `CMP R,R2` | registro | Solo flags de `R − R2` | ZF CF SF |
+| 23h | `INC R` | registro | `R = R + 1` | ZF CF SF |
+| 24h | `DEC R` | registro | `R = R − 1` | ZF CF SF |
+| 30h | `JMP VA` | absoluto | `PC = VA` | — |
+| 31h | `JZ VA` | absoluto | Salta si `ZF = 1` | — |
+| 32h | `JNZ VA` | absoluto | Salta si `ZF = 0` | — |
+| 33h | `JC VA` | absoluto | Salta si `CF = 1` | — |
+| 34h | `JS VA` | absoluto | Salta si `SF = 1` | — |
+| 40h | `IN R` | E/S | Lee la tecla más antigua (cola vacía: espera) | — |
+| 41h | `OUT R` | E/S | Escribe `R` en el LCD | — |
 
-La especificación completa (campos, restricciones y errores) está en la [documentación técnica](docs/DOCUMENTACION_TECNICA_ES.md).
+### Modos de direccionamiento
 
-## Manual de uso
+| Modo | Dirección o valor efectivo | Ejemplo |
+| --- | --- | --- |
+| Inmediato | El operando es `X` | `MOV AX,#05h` |
+| Registro | El operando es el registro `X` | `ADD AX,BX` |
+| Directo | `EA = 256·H + X`, entre 100h y 1DFh | `LD AX,[120h]` |
+| Indirecto por registro | `EA = 100h + BX`, con `BX ≤ DFh` | `ST [BX],AX` |
+| Absoluto (saltos) | `PC = 256·H + X`, entre 000h y 0FCh, múltiplo de 4 | `JNZ bucle` |
+| Implícito | Sin operando | `HLT` |
 
-1. Requisitos: Windows y Microsoft Excel de escritorio (se probó con Excel 16).
-2. Abrir [`workbook/LCA.xlsm`](workbook/LCA.xlsm) y pulsar **Habilitar contenido**. Si Windows lo bloquea: clic derecho en el archivo → Propiedades → **Desbloquear**.
-3. En la portada pulsar **VERIFICAR TODO**: debe aparecer `ALL PASS`.
-4. En la barra de la máquina elegir un programa del catálogo y pulsar **CARGAR**. Se carga a las páginas virtuales y se puede editar en el bloque del editor ASM, que verifica la sintaxis y señala línea y columna.
-5. Operar con **PASO** (una instrucción), **EJECUTAR** (hasta `HLT`), **PAUSA** y **RESET**. Todos los bloques (registros, buses, caché, memoria virtual, teclado, LCD) se actualizan a la vez.
-6. Para ver los buffers tri-estado, pulsar **MICRO-PALABRA** en la barra de la máquina y usar **MICRO-PASO ◀ ▶** o **ANIMAR**.
-7. Programas del catálogo: 5 demos aritméticos con bucle (suma, multiplicación, Fibonacci, división, MCD; usan AX, BX, CX, DX), **eco** teclado → LCD (escribir en el panel del teclado y ver las letras en el LCD) y **memoria** con accesos dispersos que provocan fallos de página y de caché.
+`BX` es el registro base: como tiene 8 bits, apunta dentro del segmento de datos que empieza en 100h. Con `BX > DFh` la CPU se detiene con `PROTECTION` sin modificar nada. Los números se escriben en hexadecimal con sufijo `h` (`0A1h`).
 
-Guía completa y tres trazas de demostración en la [documentación técnica en español](docs/DOCUMENTACION_TECNICA_ES.md) (versión en inglés: [Technical documentation](docs/TECHNICAL_DOCUMENTATION_EN.md)).
+**Avisos de error.** El ensamblador indica línea y columna de instrucciones desconocidas y operandos fuera de rango. En ejecución, `INVALID_OPCODE`, `INVALID_ENCODING`, `INVALID_REGISTER`, `PROTECTION`, `VA_OUT_OF_RANGE`, `PC_OUT_OF_CODE`, `UNALIGNED_PC`, `INVALID_BRANCH_TARGET` y `BUS_CONTENTION` detienen la máquina.
+
+La especificación completa está en la [documentación técnica](docs/DOCUMENTACION_TECNICA_ES.md).
+
+## Manual de instalación
+
+1. Requisitos: Windows y Microsoft Excel de escritorio (se probó con Excel 16). Excel en línea, Mac y LibreOffice no ejecutan estas macros.
+2. Descargar [`workbook/LCA.xlsm`](workbook/LCA.xlsm) o clonar el repositorio.
+3. Si Windows bloquea el archivo: clic derecho → Propiedades → **Desbloquear** → Aceptar.
+4. Abrirlo y pulsar **Habilitar contenido**.
+5. En la portada pulsar **VERIFICAR TODO**: debe aparecer `ALL PASS`.
+
+![Resultado de VERIFICAR TODO](docs/img/G_portada.png)
+
+Para el script cuántico (Python 3.10 o superior):
+
+```powershell
+python -m venv quantum\.venv
+```
+
+```powershell
+quantum\.venv\Scripts\python -m pip install -r quantum\requirements.txt
+```
+
+```powershell
+quantum\.venv\Scripts\python quantum\bell.py
+```
+
+## Manual de operación
+
+### 1. Cargar y ejecutar en la máquina
+
+En la hoja **LCA**: elegir un programa en la lista, pulsar **CARGAR** y después **PASO** (una instrucción), **EJECUTAR** (hasta `HLT`), **PAUSA** (o `Esc`) o **RESET**. El control deslizante **RETARDO** (0–2000 ms) frena la ejecución y **VELOCIDAD** cambia la animación. Todos los bloques se actualizan a la vez.
+
+![Máquina completa: CPU, tabla de páginas, cachés, RAM, swap, teclado y LCD](docs/img/G_maquina.png)
+
+### 2. Registros, ALU y fases
+
+La hoja **1 Procesador** muestra los registros bit a bit, la ALU, las banderas y la fase en curso.
+
+![Hoja 1 Procesador](docs/img/G_procesador.png)
+
+### 3. Buses y micro-palabra
+
+En **2 Buses**, avanzar micro-paso a micro-paso: se ilumina el único buffer que conduce y los demás quedan en High-Z.
+
+![Hoja 2 Buses](docs/img/G_buses.png)
+
+### 4. Caché
+
+En **3 Cache** se ven las líneas, los aciertos y los fallos. **PASO A PASO** recorre cada etapa.
+
+![Hoja 3 Cache](docs/img/G_cache.png)
+
+### 5. Memoria virtual
+
+En **4 Memoria Virtual** se ven las 16 páginas, los 8 marcos, el puntero CLOCK y el swap.
+
+![Hoja 4 Memoria Virtual](docs/img/G_memoria_virtual.png)
+
+### 6. Teclado y LCD
+
+En **5 Teclado y LCD**: **CARGAR ECO**, **TECLEAR HOLA**, **EJECUTAR**. Con la cola vacía la CPU espera; el punto termina el programa.
+
+![Hoja 5 Teclado y LCD](docs/img/G_teclado_lcd.png)
+
+### 7. Crear, editar y borrar programas
+
+En **6 Programas**:
+
+| Para | Pasos |
+| --- | --- |
+| Crear | **NUEVO**, escribir el nombre y el código, **GUARDAR** |
+| Editar | Clic en el programa de la lista, cambiar el código, **GUARDAR** |
+| Borrar | Clic en el programa, **BORRAR**, confirmar |
+| Recuperar el catálogo | **RESTAURAR** vuelve a crear los programas de catálogo borrados |
+| Ejecutar | **ENSAMBLAR+CARGAR**, luego **PASO** o **EJECUTAR** |
+
+Caben 16 programas y se guardan dentro del libro. La lista desplegable de la hoja **LCA** conserva siempre el catálogo original.
+
+![Hoja 6 Programas](docs/img/G_programas.png)
+
+Tres trazas de demostración en la [documentación técnica en español](docs/DOCUMENTACION_TECNICA_ES.md) (en inglés: [Technical documentation](docs/TECHNICAL_DOCUMENTATION_EN.md)).
+
+## Computación cuántica
+
+[Teoría, hardware criogénico y Qiskit](docs/CUANTICA_ES.md) · [script del estado de Bell](quantum/bell.py).
+
+![Circuito del estado de Bell](docs/img/Q_circuito_bell.png)
 
 ## Equipo
 

@@ -74,14 +74,14 @@ Public Sub ControlReadCacheByte(ByVal cachedByte As Long)
     mFetchStage = 2
 End Sub
 
-' P10: an L2 miss fills a whole four-byte line. One external READ cycle per byte, RAM -> L2.
+' P10: an L2 miss fills a whole eight-byte line. One external READ cycle per byte, RAM -> L2.
 ' The CPU's MDR is not touched, so this may run between the steps of a fetch or a store.
 Public Sub ControlLineFill(ByVal va As Long, ByVal basePA As Long)
     Dim i As Long, value As Long
-    If basePA < 0 Or basePA > 220 Or (basePA Mod 4) <> 0 Then _
+    If basePA < 0 Or basePA > 216 Or (basePA Mod LCA_CACHE_LINE_BYTES) <> 0 Then _
         Err.Raise LCA_ERR_SEQUENCE, "LcaControl", "INVALID_FILL_PA"
     If mFetchStage = 2 Then Err.Raise LCA_ERR_SEQUENCE, "LcaControl", "FILL_DURING_LATCH"
-    For i = 0 To 3
+    For i = 0 To LCA_CACHE_LINE_BYTES - 1
         value = RamReadUser(basePA + i)
         BusFloat LCA_BUS_INTERNAL
         BusBegin LCA_BUS_EXTERNAL, "FILL[" & CStr(i) & "] READ", va, basePA + i, True, False, False

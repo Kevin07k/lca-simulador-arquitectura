@@ -76,6 +76,18 @@ Public Sub VerificarCicloP12()
     Check ExecRun() = 64 And ExecStatus() = EXEC_ERROR And ExecErrorText() = "PC_OUT_OF_CODE", "E: PC_OUT_OF_CODE at 100h"
     Check CpuSnapshot().PC = &H100, "E: PC = 100h"
 
+    ' --- E2: indirect addressing through BX (VA = 100h + BX) --------------------------------
+    Check LoaderLoadText("MOV BX, #20h" & vbLf & "MOV AX, #5Ah" & vbLf & "ST [BX], AX" & vbLf & "LD CX, [BX]" & vbLf & _
+                         "MOV DX, [120h]" & vbLf & "LD BX, [BX]" & vbLf & "HLT"), "E2: indirect program loads"
+    ExecRun
+    Check ExecStatus() = EXEC_HALTED And CpuReadRegister(LcaCX) = &H5A, "E2: ST [BX] then LD CX,[BX] round trip"
+    Check CpuReadRegister(LcaDX) = &H5A, "E2: [BX] with BX=20h is the byte at 120h"
+    Check CpuReadRegister(LcaBX) = &H5A, "E2: LD BX,[BX] uses the old BX as address"
+    Check LoaderLoadText("MOV BX, #0E0h" & vbLf & "LD AX, [BX]" & vbLf & "HLT"), "E2: out of data range program loads"
+    ExecRun
+    Check ExecStatus() = EXEC_ERROR And ExecErrorText() = "PROTECTION" And CpuSnapshot().PC = 4 And CpuReadRegister(LcaAX) = 0, _
+          "E2: BX=E0h would reach I/O: PROTECTION, nothing committed"
+
     ' --- F: global reset includes the keyboard and the LCD -----------------------------------
     Check LoaderLoadText("MOV AX, #41h" & vbLf & "OUT AX" & vbLf & "HLT"), "F: OUT program loads"
     ExecRun

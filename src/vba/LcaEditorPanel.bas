@@ -120,7 +120,7 @@ Public Sub ConstruirPanelEditor()
         .VerticalAlignment = xlTop
         .Font.Size = 10
         .Font.Color = MUTED
-        .Value = "NOP | HLT | MOV R,#imm | MOV R,R2 | LD R,[VA] | ST [VA],R | ADD/SUB/CMP R,R2 | INC/DEC R | " & _
+        .Value = "NOP | HLT | MOV R,#imm | MOV R,R2 | LD R,[VA] | ST [VA],R | LD R,[BX] | ST [BX],R (VA=100h+BX) | ADD/SUB/CMP R,R2 | INC/DEC R | " & _
                  "JMP/JZ/JNZ/JC/JS destino | IN R | OUT R.   R = AX BX CX DX.   Numeros hex con sufijo h y 1-3 digitos, " & _
                  "empezando por 0-9 (2Ah, 0FFh, 104h).   LD/ST: 100h-1DFh.   Saltos: 000h-0FCh, multiplo de 4, o etiqueta.   " & _
                  "Maximo 64 instrucciones de 4 bytes; el resto del codigo se llena con HLT.   Guia: docs/P11_ASSEMBLER_LOADER.md"
