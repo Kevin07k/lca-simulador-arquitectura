@@ -26,7 +26,7 @@ Public Sub ConstruirPanelCaches()
         .Font.Color = RGB(125, 211, 252)
     End With
     ws.Range(RA("B4:R4")).Merge
-    ws.Range(RA("B4")).Value = "Directo / direct-mapped | linea 4 B | write-through + write-allocate | etiquetas fisicas / physical tags"
+    ws.Range(RA("B4")).Value = "Directo / direct-mapped | linea 8 B | write-through + write-allocate | etiquetas fisicas / physical tags"
     AddCacheButton ws, "B6:H7", "REINICIAR / RESET", "CacheDemoReset"
     AddCacheButton ws, "I6:R7", "SIGUIENTE ACCESO / NEXT ACCESS", "CacheDemoNext"
     ws.Range(RA("B9:R9")).Merge
@@ -39,19 +39,18 @@ Public Sub ConstruirPanelCaches()
     ws.Range(RA("B10:G10")).Font.Bold = True
     ws.Range(RA("B11:G13")).Interior.Color = RGB(30, 41, 59)
     ws.Range(RA("B15:R15")).Merge
-    ws.Range(RA("B15")).Value = "LINEAS / LINES  (V valida, TAG, bytes 0..3, PA cubiertas / covered)"
+    ws.Range(RA("B15")).Value = "LINEAS / LINES  (V valida, TAG, bytes 0..7, PA cubiertas / covered)"
     ws.Range(RA("B16")).Value = "CACHE"
     ws.Range(RA("C16")).Value = "IDX"
     ws.Range(RA("D16")).Value = "V"
     ws.Range(RA("E16")).Value = "TAG"
-    ws.Range(RA("F16")).Value = "B0"
-    ws.Range(RA("G16")).Value = "B1"
-    ws.Range(RA("H16")).Value = "B2"
-    ws.Range(RA("I16")).Value = "B3"
-    ws.Range(RA("J16")).Value = "PA"
-    ws.Range(RA("B16:J16")).Font.Bold = True
-    ws.Range(RA("B17:J28")).Interior.Color = RGB(30, 41, 59)
-    ws.Range(RA("B10:J28")).HorizontalAlignment = xlLeft
+    For i = 0 To LCA_CACHE_LINE_BYTES - 1
+        CL(ws, ROW_BASE + 16, 6 + i).Value = "B" & CStr(i)
+    Next i
+    ws.Range(RA("N16")).Value = "PA"
+    ws.Range(RA("B16:N16")).Font.Bold = True
+    ws.Range(RA("B17:N22")).Interior.Color = RGB(30, 41, 59)
+    ws.Range(RA("B10:N22")).HorizontalAlignment = xlLeft
     ws.Range(RA("B30:R30")).Merge
     ws.Range(RA("B30")).Value = "GRAFICA HIT / MISS POR NIVEL  (la traza completa esta en la hoja Logs)"
     AddCacheChart ws
@@ -102,14 +101,14 @@ Public Sub CachePanelActualizar()
             If CacheLineValid(level, idx) Then
                 CL(ws, ROW_BASE + row, 4).Value = 1
                 CL(ws, ROW_BASE + row, 5).Value = CacheLineTag(level, idx)
-                For i = 0 To 3
+                For i = 0 To LCA_CACHE_LINE_BYTES - 1
                     CL(ws, ROW_BASE + row, 6 + i).Value = Right$("00" & Hex$(CacheLineByte(level, idx, i)), 2) & "h"
                 Next i
-                CL(ws, ROW_BASE + row, 10).Value = Right$("00" & Hex$((CacheLineTag(level, idx) * n + idx) * LCA_CACHE_LINE_BYTES), 2) & "h.." & _
-                    Right$("00" & Hex$((CacheLineTag(level, idx) * n + idx) * LCA_CACHE_LINE_BYTES + 3), 2) & "h"
+                CL(ws, ROW_BASE + row, 14).Value = Right$("00" & Hex$((CacheLineTag(level, idx) * n + idx) * LCA_CACHE_LINE_BYTES), 2) & "h.." & _
+                    Right$("00" & Hex$((CacheLineTag(level, idx) * n + idx) * LCA_CACHE_LINE_BYTES + LCA_CACHE_LINE_BYTES - 1), 2) & "h"
             Else
                 CL(ws, ROW_BASE + row, 4).Value = 0
-                ws.Range(CL(ws, ROW_BASE + row, 5), CL(ws, ROW_BASE + row, 10)).Value = "-"
+                ws.Range(CL(ws, ROW_BASE + row, 5), CL(ws, ROW_BASE + row, 14)).Value = "-"
             End If
             row = row + 1
         Next idx
@@ -131,7 +130,7 @@ Public Sub CacheDemoReset()
     RamWriteUser &H6F, 4
     mDemoStep = 0
     mDemoStarted = True
-    mDemoStatus = "RAM 40-43h = 10 00 2A 00. SIGUIENTE ejecuta un acceso real (fetch 40-43h, datos 6Ch/6Dh/70h, conflicto 48h)."
+    mDemoStatus = "RAM 40-43h = 10 00 2A 00 (linea 40-47h). SIGUIENTE ejecuta un acceso real (fetch 40-43h, datos 6Ch/6Dh/70h, conflicto 48h)."
     CachePanelActualizar
 End Sub
 
@@ -196,16 +195,16 @@ Private Sub AnimarAcceso(ByVal pa As Long, ByVal l1 As Long, ByVal m1 As Long, B
     Set ws = CacheSheet(False)
     If ws Is Nothing Then Exit Sub
     lineNo = pa \ LCA_CACHE_LINE_BYTES
-    row1 = 17 + IIf(l1 = LCA_CACHE_L1D, 2, 0) + (lineNo Mod 2)
-    row2 = 21 + (lineNo Mod 8)
+    row1 = 17 + IIf(l1 = LCA_CACHE_L1D, 1, 0)
+    row2 = 19 + (lineNo Mod CacheLineCount(LCA_CACHE_L2))
     l1Miss = CacheMisses(l1) > m1
     l2Miss = CacheMisses(LCA_CACHE_L2) > m2
     orange = RGB(251, 146, 60)
     hx = Right$("00" & Hex$(value), 2) & "h"
     Set cpu = ws.Range(RA("B2:D3"))
-    Set line1 = ws.Range(CL(ws, ROW_BASE + row1, 2), CL(ws, ROW_BASE + row1, 10))
-    Set line2 = ws.Range(CL(ws, ROW_BASE + row2, 2), CL(ws, ROW_BASE + row2, 10))
-    Set ram = ws.Range(CL(ws, ROW_BASE + row2, 12), CL(ws, ROW_BASE + row2, 18))
+    Set line1 = ws.Range(CL(ws, ROW_BASE + row1, 2), CL(ws, ROW_BASE + row1, 14))
+    Set line2 = ws.Range(CL(ws, ROW_BASE + row2, 2), CL(ws, ROW_BASE + row2, 14))
+    Set ram = ws.Range(CL(ws, ROW_BASE + row2, 16), CL(ws, ROW_BASE + row2, 18))
     Application.ScreenUpdating = True
     FlowSend ws, Right$("00" & Hex$(pa), 2) & "h", FlowPacketColor(), cpu, line1
     If isWrite Then
@@ -214,7 +213,7 @@ Private Sub AnimarAcceso(ByVal pa As Long, ByVal l1 As Long, ByVal m1 As Long, B
         If l1Miss Then
             FlowSend ws, "miss", orange, line1, line2
             If l2Miss Then FlowSend ws, "RAM", orange, ram, line2
-            FlowSend ws, "4 B", FlowPacketColor(), line2, line1
+            FlowSend ws, "8 B", FlowPacketColor(), line2, line1
         End If
         FlowSend ws, hx, FlowPacketColor(), line1, cpu
     End If

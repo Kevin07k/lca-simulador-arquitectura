@@ -40,13 +40,13 @@ Public Sub ConstruirPortada()
     End With
     ws.Range(RA("F4:S4")).Merge
     With ws.Range(RA("F4"))
-        .Value = "Segundo parcial de Arquitectura de Computadoras  |  Equipo LCA:  Kevin (@Kevin07k)  y  Javier (@Javiertorricos)"
+        .Value = "Proyecto final de Arquitectura de Computadoras  |  Equipo LCA:  Kevin (@Kevin07k)  y  Javier (@Javiertorricos)"
         .Font.Size = 13
         .Font.Color = INK
     End With
     ws.Range(RA("F5:S5")).Merge
     With ws.Range(RA("F5"))
-        .Value = "Microsoft Excel + VBA  |  todo el simulador en una sola hoja: haz clic en un modulo para ir a el."
+        .Value = "Microsoft Excel + VBA  |  haz clic en un modulo para ir a el."
         .Font.Size = 11
         .Font.Color = MUTED
     End With
@@ -85,7 +85,7 @@ Public Sub ConstruirPortada()
         .IndentLevel = 1
     End With
     SmallButton ws, "K" & CStr(STATUS_ROW) & ":M" & CStr(STATUS_ROW), "VERIFICAR INSTALACION", "VerificarInstalacion"
-    SmallButton ws, "N" & CStr(STATUS_ROW) & ":P" & CStr(STATUS_ROW), "VERIFICAR TODO (P04-P18)", "VerificarTodo"
+    SmallButton ws, "N" & CStr(STATUS_ROW) & ":P" & CStr(STATUS_ROW), "VERIFICAR TODO", "VerificarTodo"
     SmallButton ws, "Q" & CStr(STATUS_ROW) & ":S" & CStr(STATUS_ROW), "PROBAR DEMOS P15", "VerificarDemoAritmeticaP15"
 End Sub
 

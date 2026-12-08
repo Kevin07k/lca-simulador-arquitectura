@@ -43,12 +43,13 @@ P04 concreta la distribución de FLAGS: bit 0 = ZF, bit 1 = CF, bit 2 = SF; bits
 | 11h | `MOV R,R2` | destino | registro fuente / 0 | R = R2. |
 | 12h | `LD R,[VA]` | destino | byte bajo / alto | R = byte de datos en VA. |
 | 13h | `ST [VA],R` | fuente | byte bajo / alto | byte de datos en VA = R. |
+| 14h / 15h | `LD R,[BX]` / `ST [BX],R` | destino / fuente | 0 / 0 | Igual que LD/ST con dirección efectiva `100h + BX`. |
 | 20h / 21h / 22h | `ADD R,R2` / `SUB R,R2` / `CMP R,R2` | primer registro | segundo registro / 0 | ADD/SUB guardan resultado en R; CMP solo actualiza flags con R−R2. |
 | 23h / 24h | `INC R` / `DEC R` | registro | 0 / 0 | R = R±1. |
 | 30h / 31h / 32h / 33h / 34h | `JMP VA` / `JZ VA` / `JNZ VA` / `JC VA` / `JS VA` | 0 | byte bajo / alto | PC = destino si se cumple la condición. |
 | 40h / 41h | `IN R` / `OUT R` | registro | 0 / 0 | Consume teclado / escribe LCD; puertos implícitos. |
 
-Una instrucción comienza en una dirección múltiplo de cuatro y termina dentro de la misma página de 32 bytes. Antes de ejecutar, el decodificador valida opcode, campos, códigos de registro y direcciones: `LD/ST` solo 100–1DFh; saltos solo 000–0FCh y alineados a cuatro. Un `PC` fuera de código o desalineado es error. No hay acceso indirecto ni instrucciones de tamaño variable. El cargador valida programa completo antes de sustituir la imagen vigente.
+Una instrucción comienza en una dirección múltiplo de cuatro y termina dentro de la misma página de 32 bytes. Antes de ejecutar, el decodificador valida opcode, campos, códigos de registro y direcciones: `LD/ST` solo 100–1DFh; saltos solo 000–0FCh y alineados a cuatro. Un `PC` fuera de código o desalineado es error. El único acceso indirecto usa `BX` como registro base (`100h + BX`, con `BX ≤ DFh`). No hay instrucciones de tamaño variable. El cargador valida programa completo antes de sustituir la imagen vigente.
 
 `ZF = 1` si el resultado aritmético de ocho bits es cero; `SF` copia el bit 7; `CF` indica acarreo en ADD/INC o préstamo en SUB/CMP/DEC. Los cinco opcodes aritméticos actualizan los tres flags, incluso CMP, que no escribe R. MOV, LD, ST, saltos, IN, OUT, NOP y HLT no modifican flags. Un salto que no se toma avanza cuatro bytes. En finalización normal `PC += 4`, salvo salto tomado y HLT. La suma fuera del espacio de código genera `PC_OUT_OF_CODE` en el próximo fetch.
 
@@ -62,7 +63,7 @@ Errores fatales: `VA_OUT_OF_RANGE` (VA <0 o >511), `PC_OUT_OF_CODE`, `UNALIGNED_
 
 ## 4. Cachés y contratos de módulos
 
-El camino normal es **CPU → traductor → L1I (fetch) o L1D (dato) → L2 unificada → RAM física**. Direcciones de etiqueta de caché siempre físicas. Las tres cachés usan línea de cuatro bytes, mapeo directo y reemplazo por sobrescritura: L1I = 2 líneas (8 B), L1D = 2 líneas (8 B), L2 = 8 líneas (32 B). `línea = PA >> 2`; `índice = línea mod número_de_líneas`; `etiqueta = línea div número_de_líneas`. Ninguna línea cruza un límite de página/marco. En fallo de L1 se consulta L2; en fallo de L2 se lee la línea completa de RAM. L1I y L1D mantienen hit/miss separados; L2 cuenta una consulta por fallo de L1, clasificada como hit o miss. Los contadores se incrementan por acceso de **un byte solicitado por CPU**, no por cada byte de relleno.
+El camino normal es **CPU → traductor → L1I (fetch) o L1D (dato) → L2 unificada → RAM física**. Direcciones de etiqueta de caché siempre físicas. Las tres cachés usan línea de ocho bytes, mapeo directo y reemplazo por sobrescritura: L1I = 1 línea (8 B), L1D = 1 línea (8 B), L2 = 4 líneas (32 B). `línea = PA >> 3`; `índice = línea mod número_de_líneas`; `etiqueta = línea div número_de_líneas`. Ninguna línea cruza un límite de página/marco. En fallo de L1 se consulta L2; en fallo de L2 se lee la línea completa de RAM. L1I y L1D mantienen hit/miss separados; L2 cuenta una consulta por fallo de L1, clasificada como hit o miss. Los contadores se incrementan por acceso de **un byte solicitado por CPU**, no por cada byte de relleno.
 
 Las escrituras ST a datos son *write-through* hasta L2 y RAM: en miss se carga la línea (*write-allocate*), después se actualiza L1D, L2 y RAM. RAM es la fuente autoritativa para swap. El código es inmutable durante RUN; el cargador reconstruye respaldo e invalida todas las líneas antes de ejecutar un programa nuevo. No hay caché de E/S; el acceso con `IO=1` usa directamente E0–EFh. Reset e intercambio de marcos invalidan líneas apropiadas antes de que se observe RAM reutilizada.
 
@@ -85,7 +86,7 @@ Reset/carga validada: borrar registros generales y flags; PC = punto de entrada 
 
 **Traducción.** PTE[10] = `(P=1, PFN=3, dirty=0, ref=0)`; VA `14Dh` (333) da VPN `10`, desplazamiento `0Dh` (13), PA `6Dh` (109). Es lectura de datos válida; `ref` queda 1. VA `1E8h` se reserva a LCD; `LD` debe producir PROTECTION, mientras `OUT` escribe a E8h+cursor sin buscar PTE[15]. VA `200h` produce VA_OUT_OF_RANGE.
 
-**Fetch.** PTE[1] = `(P=1, PFN=2)`, PC=`020h`, RAM `40–43h = 10 00 2A 00`. Suponiendo cachés vacías, los cuatro fetch de bytes traducen `020–023h → 040–043h`. En el primero: miss L1I, miss L2, relleno de cuatro bytes desde RAM; en los tres restantes: hit L1I. Decodifica `MOV AX,#2Ah`; al completar, AX=`2Ah`, PC=`024h`, flags intactos. Contadores derivados: L1I hit=3/miss=1; L2 hit=0/miss=1. La traza de bus muestra cuatro lecturas físicas de relleno (`040–043h`) y señales READ=1, IO=0, nunca dos emisores. Esta es una expectativa manual, no una prueba del libro todavía inexistente.
+**Fetch.** PTE[1] = `(P=1, PFN=2)`, PC=`020h`, RAM `40–43h = 10 00 2A 00`. Suponiendo cachés vacías, los cuatro fetch de bytes traducen `020–023h → 040–043h`. En el primero: miss L1I, miss L2, relleno de ocho bytes desde RAM; en los tres restantes: hit L1I. Decodifica `MOV AX,#2Ah`; al completar, AX=`2Ah`, PC=`024h`, flags intactos. Contadores derivados: L1I hit=3/miss=1; L2 hit=0/miss=1. La traza de bus muestra ocho lecturas físicas de relleno (`040–047h`) y señales READ=1, IO=0, nunca dos emisores. Esta es una expectativa manual, no una prueba del libro todavía inexistente.
 
 **E/S.** Estado inicial: cola vacía, LCD ocho espacios, cursor=0. Ingresar `A` (`41h`) escribe E0h y deja count=1. `IN AX` con `En_KBD=1`, READ=1, IO=1 lee E0h; al comprometer AX=`41h`, count=0, head=1. `OUT AX` con `Ld_LCD=1`, WRITE=1, IO=1 escribe E8h=`41h`; celda LCD[0]=`A`, cursor=1. Un segundo IN sin tecla queda en espera y no consume ni adelanta PC. Estos eventos se podrán comprobar al implementar #13 y #14.
 

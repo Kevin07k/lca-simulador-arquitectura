@@ -4,7 +4,8 @@ Option Explicit
 ' P11 two-pass assembler for the fixed P02 ISA (docs/ARCHITECTURE.md section 2).
 ' Every instruction is four bytes [opcode, R, X, H]; operand address = 256*H + X.
 ' Syntax (case-insensitive):  [label:] MNEMONIC [op1[, op2]]   ; comment
-'   registers AX BX CX DX | immediate #2Ah | data address [104h] | jump target 008h or label
+'   registers AX BX CX DX | immediate #2Ah | data address [104h] (direct) | [BX] (indirect, VA = 100h + BX)
+'   jump target 008h or label.  MOV R,[..] and MOV [..],R are accepted as aliases of LD and ST.
 '   numbers: 1..3 hex digits + h suffix, first character 0-9 (write 0FFh, not FFh)
 ' All errors are collected (not only the first) with source line and column. No worksheet access.
 Public Const LCA_ASM_MAX_INSTRUCTIONS As Long = 64
@@ -194,6 +195,9 @@ Public Function AsmDisassemble(ByVal op As Long, ByVal r As Long, ByVal x As Lon
             Else
                 AsmDisassemble = "ST [" & Hex3(target) & "], " & reg
             End If
+        Case &H14, &H15
+            If r > 3 Or x <> 0 Or h <> 0 Then GoTo bad
+            If op = &H14 Then AsmDisassemble = "LD " & reg & ", [BX]" Else AsmDisassemble = "ST [BX], " & reg
         Case &H23, &H24, &H40, &H41
             If r > 3 Or x <> 0 Or h <> 0 Then GoTo bad
             AsmDisassemble = MnemonicOf(op) & " " & reg
@@ -368,6 +372,10 @@ Private Function EncodeLine(ByRef ln As AsmLine, ByVal lineNo As Long, ByRef b()
                  CStr(ln.OpCount) & " / expects " & CStr(need) & " operand(s)"
         Exit Function
     End If
+    If op = &H10 Then                              ' MOV with a memory operand is LD or ST
+        If Left$(ln.Op(1), 1) = "[" Then op = &H12
+        If Left$(ln.Op(0), 1) = "[" Then op = &H13
+    End If
     b(0) = op
     Select Case op
         Case &H0, &H1
@@ -386,12 +394,22 @@ Private Function EncodeLine(ByRef ln As AsmLine, ByVal lineNo As Long, ByRef b()
             End If
         Case &H12                                  ' LD R,[VA]
             If Not NeedRegister(ln, 0, lineNo, r) Then Exit Function
-            If Not NeedDataAddress(ln, 1, lineNo, v) Then Exit Function
-            b(1) = r: b(2) = v Mod 256: b(3) = v \ 256
+            If IsBaseBX(ln.Op(1)) Then
+                b(0) = &H14: b(1) = r
+            Else
+                If Not NeedDataAddress(ln, 1, lineNo, v) Then Exit Function
+                b(1) = r: b(2) = v Mod 256: b(3) = v \ 256
+            End If
         Case &H13                                  ' ST [VA],R
-            If Not NeedDataAddress(ln, 0, lineNo, v) Then Exit Function
-            If Not NeedRegister(ln, 1, lineNo, r) Then Exit Function
-            b(1) = r: b(2) = v Mod 256: b(3) = v \ 256
+            If IsBaseBX(ln.Op(0)) Then
+                b(0) = &H15
+                If Not NeedRegister(ln, 1, lineNo, r) Then Exit Function
+                b(1) = r
+            Else
+                If Not NeedDataAddress(ln, 0, lineNo, v) Then Exit Function
+                If Not NeedRegister(ln, 1, lineNo, r) Then Exit Function
+                b(1) = r: b(2) = v Mod 256: b(3) = v \ 256
+            End If
         Case &H20, &H21, &H22                      ' ADD/SUB/CMP R,R2
             If Not NeedRegister(ln, 0, lineNo, r) Then Exit Function
             b(1) = r
@@ -414,6 +432,11 @@ Private Function NeedRegister(ByRef ln As AsmLine, ByVal i As Long, ByVal lineNo
         Exit Function
     End If
     NeedRegister = True
+End Function
+
+' "[BX]" (spaces and case free). BX is the only base register.
+Private Function IsBaseBX(ByVal t As String) As Boolean
+    IsBaseBX = (UCase$(Replace(t, " ", "")) = "[BX]")
 End Function
 
 Private Function NeedDataAddress(ByRef ln As AsmLine, ByVal i As Long, ByVal lineNo As Long, ByRef v As Long) As Boolean

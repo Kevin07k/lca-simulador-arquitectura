@@ -114,6 +114,21 @@ Public Function ExecStep() As Boolean
             CachePathStoreByte va, r
             effect = "[" & AsmHex3(va) & "]=" & RegName(r) & "=" & AsmHex2(CpuReadRegister(r)) & PathNote()
             AdvancePC pc
+        Case &H14, &H15                                     ' indirect: VA = 100h + BX
+            va = &H100 + CpuReadRegister(LcaBX)
+            If va > &H1DF Then Fail "PROTECTION"
+            mLastDataVA = va
+            If op = &H14 Then
+                mLastKind = "LD"
+                value = CachePathReadByte(va)
+                CpuWriteRegister r, value
+                effect = RegName(r) & "=[BX]=[" & AsmHex3(va) & "]=" & AsmHex2(value) & PathNote()
+            Else
+                mLastKind = "ST"
+                CachePathStoreByte va, r
+                effect = "[BX]=[" & AsmHex3(va) & "]=" & RegName(r) & "=" & AsmHex2(CpuReadRegister(r)) & PathNote()
+            End If
+            AdvancePC pc
         Case &H20 To &H24
             mLastKind = "ALU"
             value = AluExecute(op, r, x)
@@ -264,7 +279,7 @@ Private Sub Decode(ByVal op As Long, ByVal r As Long, ByVal x As Long, ByVal h A
             NeedReg r
             If h > 1 Then Fail "INVALID_ENCODING"
             If va < &H100 Or va > &H1DF Then Fail "PROTECTION"
-        Case &H23, &H24, &H40, &H41
+        Case &H14, &H15, &H23, &H24, &H40, &H41
             NeedReg r
             If x <> 0 Or h <> 0 Then Fail "INVALID_ENCODING"
         Case &H30 To &H34

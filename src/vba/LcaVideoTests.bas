@@ -107,6 +107,14 @@ Public Sub VerificarHojasVideo()
         Check VdProgBorrar("PRUEBA_LCA") And VdProgCuenta() = before, "F: delete"
     End If
     Check Not VdProgGuardar("   ", "HLT"), "F: empty name rejected"
+    ' the catalogue programs are ordinary entries: edit, delete and restore
+    Call VdSembrarCatalogo
+    source = VdProgFuente(LcaProgramaNombre(1))
+    Check Len(source) > 0, "F: catalogue program is stored in the directory"
+    Check VdProgGuardar(LcaProgramaNombre(1), "HLT") And VdProgFuente(LcaProgramaNombre(1)) = "HLT", "F: catalogue program can be edited"
+    Check VdProgBorrar(LcaProgramaNombre(1)) And VdProgIndice(LcaProgramaNombre(1)) = 0, "F: catalogue program can be deleted"
+    Check VdSembrarCatalogo() = 1 And VdProgFuente(LcaProgramaNombre(1)) <> "HLT", "F: restore brings back only the missing one"
+    Check VdProgGuardar(LcaProgramaNombre(1), CStr(source)), "F: previous text put back"
 
     ' --- Kanban and quantum -----------------------------------------------------------------------
     VdKanbanReset

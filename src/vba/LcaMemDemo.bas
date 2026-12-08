@@ -8,7 +8,7 @@ Option Explicit
 '               pages while only 7 frames are pageable, so the CLOCK has to evict (dirty pages are written back);
 '   2) REPEAT   a four-pass loop that reads the same byte [100h]: the first pass recovers the data that was
 '               modified in phase 1 (its page was evicted and now comes back from swap), the next passes hit
-'               the cache. In L1I (2 lines) LD and JNZ share an index and evict each other: those refills hit L2;
+'               the cache. L1I has one 8-byte line and the loop spans two lines, so they evict each other: L2 hits;
 '   3) RESIDENT a read of the last written page, still in RAM: no page fault, yet an L1D miss (the loop evicted its line);
 '   4) COPY     the recovered byte is stored again at [101h] and the program halts.
 ' Expected values are derived by hand and asserted by VerificarMemoriaP17. No worksheet dependency.
@@ -219,7 +219,7 @@ End Function
 ' Index: 0 instructions, 1 page faults, 2 evictions, 3 write-backs, 4 L1D hits, 5 L1D misses, 6 L1I hits,
 ' 7 L1I misses, 8 L2 hits, 9 L2 misses, 10 the byte recovered at [100h].
 Public Function MemDemoExpectedCounter(ByVal i As Long) As Long
-    MemDemoExpectedCounter = Choose(i + 1, 30, 11, 4, 3, 3, 10, 93, 27, 6, 31, &HA1)
+    MemDemoExpectedCounter = Choose(i + 1, 30, 11, 4, 3, 3, 10, 103, 17, 6, 21, &HA1)
 End Function
 
 Public Function MemDemoObservedCounter(ByVal i As Long) As Long

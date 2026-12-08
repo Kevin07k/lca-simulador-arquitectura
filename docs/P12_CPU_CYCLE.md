@@ -48,7 +48,7 @@ The drawing shows, live:
 
 - **CPU**: AX–DX (the register written by the last instruction is highlighted), PC, IR, MAR_V, MAR_P, MDR, Z/C/S flag lamps, ALU (lit with the last operation) and the control unit stage.
 - **MMU**: 16 page cards (code violet, data teal, I/O red, in swap grey); the page used by the last instruction is outlined, orange on a page fault; VA → PA of the last access.
-- **Caches**: the 2 + 2 + 8 lines with physical address, frame and bytes; hit/miss counters.
+- **Caches**: the 1 + 1 + 4 lines (8 bytes each) with physical address, frame and bytes; hit/miss counters.
 - **RAM**: 8 frames with owner VPN, dirty/ref, cached lines and the CLOCK hand; PFN 7 = keyboard + LCD.
 - **SWAP** disk with faults and writebacks; **keyboard** queue (head outlined) and **LCD 8x1** screen.
 - **External bus** with lamps R W C IO EN LD KBD LCD of the last external cycle; yellow arrows mark the path of the last instruction (VA, PA, line fill, page swap, IN, OUT).

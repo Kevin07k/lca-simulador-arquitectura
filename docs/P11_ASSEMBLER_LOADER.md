@@ -33,6 +33,7 @@ Issue [#11](https://github.com/Kevin07k/lca-simulador-arquitectura/issues/11). D
 | `MOV R, R2` | 11h | R | R2 | 0 | |
 | `LD R, [VA]` | 12h | R | VA low | VA high | VA 100h–1DFh |
 | `ST [VA], R` | 13h | R | VA low | VA high | VA 100h–1DFh |
+| `LD R, [BX]` / `ST [BX], R` | 14h / 15h | R | 0 | 0 | effective address 100h + BX; `MOV` accepted as alias |
 | `ADD`/`SUB`/`CMP R, R2` | 20h/21h/22h | R | R2 | 0 | |
 | `INC`/`DEC R` | 23h/24h | R | 0 | 0 | |
 | `JMP`/`JZ`/`JNZ`/`JC`/`JS target` | 30h–34h | 0 | low | high | 000h–0FCh, multiple of 4, or label |
@@ -89,7 +90,7 @@ Sample program (button **EJEMPLO**): `AX = 5+4+3+2+1` with a `JNZ` loop, `ST [10
 ## Reglas
 
 - Números en hexadecimal con sufijo `h`, 1–3 dígitos, empezando por 0–9 (`2Ah`, `0FFh`, `104h`).
-- Registros AX, BX, CX, DX. `LD`/`ST` solo 100h–1DFh; 1E0h–1FFh es E/S (usar `IN`/`OUT`).
+- Registros AX, BX, CX, DX. `LD`/`ST` solo 100h–1DFh (directo `[VA]` o indirecto `[BX]` = 100h + BX; `MOV` sirve de sinónimo); 1E0h–1FFh es E/S (usar `IN`/`OUT`).
 - Saltos a 000h–0FCh, múltiplo de 4, o a una etiqueta.
 - Máximo 64 instrucciones de 4 bytes; el resto del código se llena con `HLT`.
 

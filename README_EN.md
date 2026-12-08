@@ -4,7 +4,7 @@
 
 <img src="assets/lca-chip.png" alt="LCA blue chip logo" width="160">
 
-Computer Architecture (SIS-131) second midterm project, developed by team **LCA**: Kevin and Javier. **Version 1.0.**
+Computer Architecture (SIS-131) final project, developed by team **LCA**: Kevin and Javier. **Version 1.0.**
 
 ## Objective
 
@@ -46,7 +46,7 @@ flowchart LR
     end
     CPU -->|"VA 9 bits"| MMU["MMU / page table<br/>16 PTEs"]
     MMU -->|"P = 0"| PAG["Page fault<br/>CLOCK + swap"]
-    PAG <--> SWAP[("Swap")]
+    PAG <--> SWAP[("Swap<br/>15 x 32 B")]
     MMU -->|"PA 8 bits"| L1I["L1I 8 B"]
     MMU -->|"PA 8 bits"| L1D["L1D 8 B"]
     L1I --> L2["L2 32 B"]
@@ -57,14 +57,138 @@ flowchart LR
     CPU -->|"OUT · Ld_LCD"| LCD["LCD 8x1<br/>8 B video (E8–EFh)"]
 ```
 
+### Datapath: who drives and who loads
+
 ```mermaid
-flowchart LR
-    F["FETCH<br/>En_PC,Ld_MAR → Mem_R,En_MEM,Ld_MDR → En_MDR,Ld_IR"] --> D["DECODE"] --> E["EXECUTE<br/>one En_* per micro-step"] --> S["PC + 4<br/>Ld_PC, Inc_PC"]
+flowchart TB
+    BUS{{"8-bit INTERNAL BUS (addresses: 9 bits)"}}
+    PC["PC"] -->|En_PC| BUS
+    IR["IR"] -->|En_IR| BUS
+    MDR["MDR"] -->|En_MDR| BUS
+    R["AX BX CX DX"] -->|"En_AX…En_DX"| BUS
+    ALU["ALU"] -->|En_ALU| BUS
+    MEM["Cache / RAM"] -->|En_MEM| BUS
+    KBD["Keyboard"] -->|En_KBD| BUS
+    BUS -->|Ld_PC| PC
+    BUS -->|Ld_IR| IR
+    BUS -->|Ld_MDR| MDR
+    BUS -->|Ld_MAR| MAR["MAR"]
+    BUS -->|"Ld_AX…Ld_DX"| R
+    BUS -->|Ld_A| A["Latch A"]
+    BUS -->|Ld_LCD| LCD["LCD"]
+    A --> ALU
+    R -.->|"register-file port (operand B)"| ALU
+    ALU -->|Ld_FLG| F["ZF CF SF"]
+    INC["PC + 4"] -->|"Inc_PC, Ld_PC"| PC
 ```
 
-**Memory.** 512 B virtual (16 pages of 32 B, VPN 0–15) and 256 B physical (8 frames of 32 B, PFN 0–7). Seven frames (PFN 0–6) hold the 15 code and data pages and are replaced with **CLOCK**, an LRU approximation using a reference bit, which writes the victim back to swap when it is modified (*dirty*). The eighth frame (PFN 7) is the I/O space: keyboard queue at E0–E7h and LCD video at E8–EFh, so the keyboard and screen use 8 real RAM bytes. VPN 15 is the I/O page and is never replaced. Caches use 4-byte lines and direct mapping: L1I 2 lines (8 B), L1D 2 lines (8 B) and L2 8 lines (32 B).
+### Instruction cycle: four phases
 
-**Control micro-word.** On every clock micro-step the control unit emits 25 signals: **Enable** `En_PC En_MDR En_IR En_AX En_BX En_CX En_DX En_ALU En_MEM En_KBD`; **Load** `Ld_PC Ld_MAR Ld_MDR Ld_IR Ld_AX Ld_BX Ld_CX Ld_DX Ld_A Ld_FLG Ld_LCD`; **Control** `Mem_R Mem_W IO Inc_PC`. Physical rule: on each micro-step **one** tri-state buffer drives the bus and the other nine are in **High-Z**; with no `En_*` the bus floats. The **MICRO-PALABRA** block lights which buffers conduct and which are in High-Z, and `VerificarMicropalabraP05B` checks it. Details in [P05b](docs/P05B_MICROWORD.md).
+```mermaid
+flowchart LR
+    F["FETCH (T1–T3)<br/>En_PC,Ld_MAR → Mem_R,En_MEM,Ld_MDR → En_MDR,Ld_IR"] --> D["DECODE (T4)<br/>checks opcode and fields"] --> E["EXECUTE (T5…)<br/>one En_* per micro-step"] --> S["STORE<br/>register or memory, flags<br/>PC + 4: Ld_PC, Inc_PC"]
+    D -. "error" .-> X["STOP with a message:<br/>PC stays on the instruction"]
+```
+
+## Control micro-word: bit-by-bit specification
+
+On every clock micro-step `T` the control unit emits a vector `W(T) = (w0, w1, …, w24) ∈ {0,1}^25`. The sheet writes it in three groups: `w0…w9` (Enable), `w10…w20` (Load) and `w21…w24` (Control).
+
+**Notation.** `·` = AND, `∨` = OR, `¬` = NOT, `[p]` = 1 when `p` is true. `r` = the instruction's R field, `x` = X field, `i = 0…3` = AX, BX, CX, DX. Opcode classes: `MOVI`={10h}, `MOVR`={11h}, `DIR`={12h,13h}, `IND`={14h,15h}, `LOAD`={12h,14h}, `STORE`={13h,15h}, `ALU`={20h–24h}, `WB`={20h,21h,23h,24h}, `J`={30h–34h}, `IN`={40h}, `OUT`={41h}. Branch condition `c = JMP ∨ JZ·ZF ∨ JNZ·¬ZF ∨ JC·CF ∨ JS·SF`. `K` = [the keyboard queue is not empty]. `U` = the PC update micro-step, the last one of every instruction except `HLT`, a taken branch and a waiting `IN`.
+
+| Bit | Signal | Equation | Effect when 1 |
+| --- | --- | --- | --- |
+| w0 | `En_PC` | `T1` | PC drives the bus |
+| w1 | `En_MDR` | `T3 ∨ T7·(LOAD ∨ STORE)` | MDR drives the bus |
+| w2 | `En_IR` | `T5·(MOVI ∨ DIR ∨ J·c)` | IR's operand drives the bus |
+| w3 | `En_AX` | `En_R(0)` | AX drives the bus |
+| w4 | `En_BX` | `En_R(1) ∨ T5·IND` | BX drives the bus (also as base register) |
+| w5 | `En_CX` | `En_R(2)` | CX drives the bus |
+| w6 | `En_DX` | `En_R(3)` | DX drives the bus |
+| w7 | `En_ALU` | `T6·WB` | The ALU result drives the bus |
+| w8 | `En_MEM` | `T2 ∨ T6·LOAD` | Cache or RAM drives the bus |
+| w9 | `En_KBD` | `T5·IN·K` | The keyboard drives the bus |
+| w10 | `Ld_PC` | `T5·J·c ∨ U` | PC latches (bus or incrementer) |
+| w11 | `Ld_MAR` | `T1 ∨ T5·(DIR ∨ IND)` | MAR latches the address |
+| w12 | `Ld_MDR` | `T2 ∨ T6·(LOAD ∨ STORE)` | MDR latches the data |
+| w13 | `Ld_IR` | `T3` | IR latches the instruction |
+| w14 | `Ld_AX` | `Ld_R(0)` | AX latches the bus |
+| w15 | `Ld_BX` | `Ld_R(1)` | BX latches the bus |
+| w16 | `Ld_CX` | `Ld_R(2)` | CX latches the bus |
+| w17 | `Ld_DX` | `Ld_R(3)` | DX latches the bus |
+| w18 | `Ld_A` | `T5·ALU` | The ALU's A latch takes the first operand |
+| w19 | `Ld_FLG` | `T6·ALU` | ZF, CF and SF latch the ALU flags |
+| w20 | `Ld_LCD` | `T5·OUT` | The LCD latches the bus into the cursor cell |
+| w21 | `Mem_R` | `T2 ∨ T6·LOAD ∨ T5·IN` | Read cycle |
+| w22 | `Mem_W` | `T7·STORE ∨ T5·OUT` | Write cycle |
+| w23 | `IO` | `T5·(IN ∨ OUT)` | The cycle goes to I/O, not memory |
+| w24 | `Inc_PC` | `U` | PC takes `PC + 4` from the incrementer |
+
+where `En_R(i) = T5·(MOVR·[x=i] ∨ (ALU ∨ OUT)·[r=i]) ∨ T6·STORE·[r=i]` and `Ld_R(i) = [r=i]·(T5·(MOVI ∨ MOVR ∨ IN·K) ∨ T6·WB ∨ T7·LOAD)`.
+
+**Invariants**, checked on every micro-step by `MicroCheckRules`:
+
+1. One driver only: `w0 + w1 + … + w9 ≤ 1`. Every other buffer is in **High-Z**.
+2. Bus value: `B = Dk` when `wk = 1` (`k ≤ 9`); `B = Z` when the sum is 0.
+3. `w21 · w22 = 0`.
+4. Every Load except `Ld_FLG` needs a source: one `En_*` or `Inc_PC`. `Inc_PC = 1` requires the `En_*` sum to be 0.
+5. A register with Load `l` and value `Q`: `Q(t+1) = l·D + (1 − l)·Q(t)`.
+
+## Memory
+
+8-bit data. 9-bit virtual address (VA, 512 B), 8-bit physical address (PA, 256 B), 32 B pages: `VPN = VA >> 5`, `d = VA & 1Fh`, `PA = PFN·32 + d`.
+
+### Virtual memory map
+
+| VA | VPN | Use | Access |
+| --- | --- | --- | --- |
+| 000–0FFh | 0–7 | Code (64 instructions) | Fetch only |
+| 100–1DFh | 8–14 | Data (224 B) | Read and write |
+| 1E0–1E7h | 15 | Keyboard | `IN` only |
+| 1E8–1EFh | 15 | LCD | `OUT` only |
+| 1F0–1FFh | 15 | Reserved I/O | None |
+
+### Physical memory map
+
+| PA | PFN | Use |
+| --- | --- | --- |
+| 00–DFh | 0–6 | Seven frames for the 15 code and data pages |
+| E0–E7h | 7 | Keyboard circular queue (8 B) |
+| E8–EFh | 7 | LCD video memory (8 B) |
+| F0–FFh | 7 | Reserved |
+
+### Page replacement policy: CLOCK
+
+The table has 16 entries `VPN, P, PFN, dirty, ref`. `P = 0` raises a **page fault**. CLOCK approximates LRU: a hand `h` walks frames 0–6.
+
+```mermaid
+flowchart TD
+    A["Page fault"] --> B{"Free frame?"}
+    B -- yes --> L["Use the lowest free PFN"]
+    B -- no --> C{"ref of frame h = 1?"}
+    C -- yes --> D["ref = 0<br/>h = (h + 1) mod 7"] --> C
+    C -- no --> V["Victim = frame h<br/>h = (h + 1) mod 7"]
+    V --> I["Invalidate its lines in L1I, L1D and L2"]
+    I --> W{"dirty = 1?"}
+    W -- yes --> S["Copy 32 B to swap"] --> N
+    W -- no --> N["Load the page from swap<br/>P = 1, dirty = 0"]
+    L --> N
+    N --> R["Retry the same access:<br/>ref = 1, dirty = 1 on a write"]
+```
+
+PFN 7 is never the victim: I/O is not paged.
+
+### Caches
+
+Direct mapped, **8-byte** lines, physical tags: `line = PA >> 3`, `index = line mod N`, `tag = line div N`.
+
+| Cache | N lines | Size | Content |
+| --- | --- | --- | --- |
+| L1I | 1 | 8 B | Instructions |
+| L1D | 1 | 8 B | Data |
+| L2 | 4 | 32 B | Unified |
+
+Writes are *write-through* with *write-allocate*. An L2 miss costs 8 read cycles on the external bus. Hit rate = `hits / (hits + misses)`.
 
 ## Sheets per video
 
@@ -77,7 +201,7 @@ One sheet for each video pair of the exam. Sheets 1 to 6 read and change **the s
 | 3 Cache | L1I, L1D and L2 lines, hits and misses | Loop re-reading `[100h]` |
 | 4 Memoria Virtual | 16 pages, 8 frames, CLOCK and swap | MEMORIA program |
 | 5 Teclado y LCD | Keyboard, circular queue and 8x1 LCD | ECO program |
-| 6 Programas | **Create, save, edit, delete and run** (up to 12, stored in the workbook) | Catalogue |
+| 6 Programas | **Create, save, edit, delete and run** (up to 16, stored in the workbook; the catalogue is editable too) | Catalogue |
 | 7 Kanban y Git | Cards that advance as the other sheets are used, and branches | Commit tree |
 | 8 Cuantica | Bell state, 1024 shots and result on the LCD | H + CNOT |
 
@@ -89,42 +213,135 @@ Sheet 8 is an educational VBA simulation; it does not replace the Qiskit script.
 
 ## ISA table
 
-Every instruction is 4 bytes `[opcode, R, X, H]`. `R` = register (0 AX, 1 BX, 2 CX, 3 DX); the operand address is `256·H + X`.
+Every instruction is 4 bytes `[opcode, R, X, H]`. `R` = register (0 AX, 1 BX, 2 CX, 3 DX); the operand address is `256·H + X`. Unused fields are 0.
 
-| Opcode | Mnemonic | Effect | Flags |
-| --- | --- | --- | --- |
-| 00h | `NOP` | Advance | — |
-| 01h | `HLT` | Stop execution | — |
-| 10h | `MOV R,#imm` | `R = imm` | — |
-| 11h | `MOV R,R2` | `R = R2` | — |
-| 12h | `LD R,[VA]` | `R = data[VA]` | — |
-| 13h | `ST [VA],R` | `data[VA] = R` | — |
-| 20h | `ADD R,R2` | `R = R + R2` | ZF CF SF |
-| 21h | `SUB R,R2` | `R = R − R2` | ZF CF SF |
-| 22h | `CMP R,R2` | Flags of `R − R2` only | ZF CF SF |
-| 23h | `INC R` | `R = R + 1` | ZF CF SF |
-| 24h | `DEC R` | `R = R − 1` | ZF CF SF |
-| 30h | `JMP VA` | `PC = VA` | — |
-| 31h | `JZ VA` | Jump if `ZF = 1` | — |
-| 32h | `JNZ VA` | Jump if `ZF = 0` | — |
-| 33h | `JC VA` | Jump if `CF = 1` | — |
-| 34h | `JS VA` | Jump if `SF = 1` | — |
-| 40h | `IN R` | Read the oldest keyboard key (empty queue: waits) | — |
-| 41h | `OUT R` | Write `R` to the LCD | — |
+| Opcode | Mnemonic | Mode | Effect | Flags |
+| --- | --- | --- | --- | --- |
+| 00h | `NOP` | implied | Advance | — |
+| 01h | `HLT` | implied | Stop execution | — |
+| 10h | `MOV R,#imm` | immediate | `R = imm` | — |
+| 11h | `MOV R,R2` | register | `R = R2` | — |
+| 12h | `LD R,[VA]` · `MOV R,[VA]` | direct | `R = data[VA]` | — |
+| 13h | `ST [VA],R` · `MOV [VA],R` | direct | `data[VA] = R` | — |
+| 14h | `LD R,[BX]` · `MOV R,[BX]` | register indirect | `R = data[100h + BX]` | — |
+| 15h | `ST [BX],R` · `MOV [BX],R` | register indirect | `data[100h + BX] = R` | — |
+| 20h | `ADD R,R2` | register | `R = R + R2` | ZF CF SF |
+| 21h | `SUB R,R2` | register | `R = R − R2` | ZF CF SF |
+| 22h | `CMP R,R2` | register | Flags of `R − R2` only | ZF CF SF |
+| 23h | `INC R` | register | `R = R + 1` | ZF CF SF |
+| 24h | `DEC R` | register | `R = R − 1` | ZF CF SF |
+| 30h | `JMP VA` | absolute | `PC = VA` | — |
+| 31h | `JZ VA` | absolute | Jump if `ZF = 1` | — |
+| 32h | `JNZ VA` | absolute | Jump if `ZF = 0` | — |
+| 33h | `JC VA` | absolute | Jump if `CF = 1` | — |
+| 34h | `JS VA` | absolute | Jump if `SF = 1` | — |
+| 40h | `IN R` | I/O | Read the oldest key (empty queue: waits) | — |
+| 41h | `OUT R` | I/O | Write `R` to the LCD | — |
 
-The full specification (fields, restrictions and errors) is in the [technical documentation](docs/TECHNICAL_DOCUMENTATION_EN.md).
+### Addressing modes
 
-## User manual
+| Mode | Effective address or value | Example |
+| --- | --- | --- |
+| Immediate | The operand is `X` | `MOV AX,#05h` |
+| Register | The operand is register `X` | `ADD AX,BX` |
+| Direct | `EA = 256·H + X`, from 100h to 1DFh | `LD AX,[120h]` |
+| Register indirect | `EA = 100h + BX`, with `BX ≤ DFh` | `ST [BX],AX` |
+| Absolute (branches) | `PC = 256·H + X`, from 000h to 0FCh, multiple of 4 | `JNZ loop` |
+| Implied | No operand | `HLT` |
 
-1. Requirements: Windows and desktop Microsoft Excel (tested with Excel 16).
-2. Open [`workbook/LCA.xlsm`](workbook/LCA.xlsm) and click **Enable content**. If Windows blocks it: right-click the file → Properties → **Unblock**.
-3. On the cover click **VERIFICAR TODO**: `ALL PASS` must appear.
-4. On the machine bar pick a catalogue program and click **CARGAR** (load). It loads into the virtual pages and can be edited in the ASM editor block, which checks the syntax and reports line and column.
-5. Operate with **PASO** (one instruction), **EJECUTAR** (until `HLT`), **PAUSA** and **RESET**. Every block (registers, buses, cache, virtual memory, keyboard, LCD) updates together.
-6. To see the tri-state buffers, click **MICRO-PALABRA** on the machine bar and use **MICRO-PASO ◀ ▶** or **ANIMAR**.
-7. Catalogue programs: 5 arithmetic demos with loops (sum, multiplication, Fibonacci, division, GCD; they use AX, BX, CX, DX), **echo** keyboard → LCD (type in the keyboard panel and watch the letters reach the LCD) and **memory** with scattered accesses that cause page faults and cache misses.
+`BX` is the base register: being 8 bits wide, it points inside the data segment that starts at 100h. With `BX > DFh` the CPU stops with `PROTECTION` and changes nothing. Numbers are hexadecimal with an `h` suffix (`0A1h`).
 
-Full guide and three demo traces in the [English technical documentation](docs/TECHNICAL_DOCUMENTATION_EN.md) (Spanish version: [Documentación técnica](docs/DOCUMENTACION_TECNICA_ES.md)).
+**Error alerts.** The assembler reports line and column of unknown instructions and out-of-range operands. At run time `INVALID_OPCODE`, `INVALID_ENCODING`, `INVALID_REGISTER`, `PROTECTION`, `VA_OUT_OF_RANGE`, `PC_OUT_OF_CODE`, `UNALIGNED_PC`, `INVALID_BRANCH_TARGET` and `BUS_CONTENTION` stop the machine.
+
+The full specification is in the [technical documentation](docs/TECHNICAL_DOCUMENTATION_EN.md).
+
+## Installation manual
+
+1. Requirements: Windows and desktop Microsoft Excel (tested with Excel 16). Excel for the web, Mac and LibreOffice do not run these macros.
+2. Download [`workbook/LCA.xlsm`](workbook/LCA.xlsm) or clone the repository.
+3. If Windows blocks the file: right-click → Properties → **Unblock** → OK.
+4. Open it and click **Enable content**.
+5. On the cover click **VERIFICAR TODO**: `ALL PASS` must appear.
+
+![VERIFICAR TODO result](docs/img/G_portada.png)
+
+For the quantum script (Python 3.10 or later):
+
+```powershell
+python -m venv quantum\.venv
+```
+
+```powershell
+quantum\.venv\Scripts\python -m pip install -r quantum\requirements.txt
+```
+
+```powershell
+quantum\.venv\Scripts\python quantum\bell.py
+```
+
+## Operation manual
+
+The workbook's buttons are in Spanish; the manual quotes them as they appear.
+
+### 1. Load and run on the machine
+
+On sheet **LCA**: pick a program in the list, click **CARGAR** (load) and then **PASO** (step), **EJECUTAR** (run until `HLT`), **PAUSA** (or `Esc`) or **RESET**. The **RETARDO** slider (0–2000 ms) slows execution down and **VELOCIDAD** changes the animation. Every block updates together.
+
+![Whole machine: CPU, page table, caches, RAM, swap, keyboard and LCD](docs/img/G_maquina.png)
+
+### 2. Registers, ALU and phases
+
+Sheet **1 Procesador** shows the registers bit by bit, the ALU, the flags and the current phase.
+
+![Sheet 1 Processor](docs/img/G_procesador.png)
+
+### 3. Buses and micro-word
+
+On **2 Buses**, advance one micro-step at a time: the only conducting buffer lights up and the rest stay in High-Z.
+
+![Sheet 2 Buses](docs/img/G_buses.png)
+
+### 4. Cache
+
+**3 Cache** shows the lines, hits and misses. **PASO A PASO** walks every stage.
+
+![Sheet 3 Cache](docs/img/G_cache.png)
+
+### 5. Virtual memory
+
+**4 Memoria Virtual** shows the 16 pages, 8 frames, the CLOCK hand and swap.
+
+![Sheet 4 Virtual memory](docs/img/G_memoria_virtual.png)
+
+### 6. Keyboard and LCD
+
+On **5 Teclado y LCD**: **CARGAR ECO**, **TECLEAR HOLA**, **EJECUTAR**. With an empty queue the CPU waits; the period ends the program.
+
+![Sheet 5 Keyboard and LCD](docs/img/G_teclado_lcd.png)
+
+### 7. Create, edit and delete programs
+
+On **6 Programas**:
+
+| To | Steps |
+| --- | --- |
+| Create | **NUEVO** (new), type name and code, **GUARDAR** (save) |
+| Edit | Click the program in the list, change the code, **GUARDAR** |
+| Delete | Click the program, **BORRAR**, confirm |
+| Bring back the catalogue | **RESTAURAR** recreates deleted catalogue programs |
+| Run | **ENSAMBLAR+CARGAR**, then **PASO** or **EJECUTAR** |
+
+It holds 16 programs, stored inside the workbook. The drop-down on sheet **LCA** always keeps the original catalogue.
+
+![Sheet 6 Programs](docs/img/G_programas.png)
+
+Three demo traces are in the [English technical documentation](docs/TECHNICAL_DOCUMENTATION_EN.md) (Spanish: [Documentación técnica](docs/DOCUMENTACION_TECNICA_ES.md)).
+
+## Quantum computing
+
+[Theory, cryogenic hardware and Qiskit](docs/QUANTUM_EN.md) · [Bell state script](quantum/bell.py).
+
+![Bell state circuit](docs/img/Q_circuito_bell.png)
 
 ## Team
 

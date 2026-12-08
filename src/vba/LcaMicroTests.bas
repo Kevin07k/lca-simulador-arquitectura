@@ -100,6 +100,14 @@ Public Sub VerificarMicropalabraP05B()
     StepOk "HLT"
     Check MicroCount() = 5 And Not MicroSignal(4, MIC_LD_PC) And MicroDriver(4) = "High-Z", "D: HLT: no PC update"
 
+    ' indirect addressing: BX drives the bus into MAR
+    Check LoaderLoadSource(Array("        MOV BX, #10h", "        ST [BX], AX", "        LD CX, [BX]", "        HLT")), "D: indirect program assembles"
+    StepOk "MOV BX,#10h"
+    StepOk "ST [BX],AX"
+    Check MicroCount() = 8 And Only(4, MIC_EN_AX + 1, MIC_LD_MAR) And MicroBusData(4) = "VA=110h", "D: ST [BX]: En_BX -> Ld_MAR"
+    StepOk "LD CX,[BX]"
+    Check Only(4, MIC_EN_AX + 1, MIC_LD_MAR) And Only(6, MIC_EN_MDR, MIC_LD_AX + 2), "D: LD CX,[BX]: En_BX -> Ld_MAR, MDR -> CX"
+
     ' IN on an empty queue waits; the keyboard buffer stays in High-Z
     Check LoaderLoadSource(Array("        IN AX", "        HLT")), "D: IN program assembles"
     Check Not ExecStep() And ExecStatus() = EXEC_WAIT, "D: IN on an empty queue waits"

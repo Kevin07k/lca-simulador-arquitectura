@@ -79,15 +79,15 @@ Public Sub VerificarMemoriaP17()
     Check MemDemoLogDataHit(27) = 0, "G: but its L1D line was displaced by the loop: an L1D miss"
 
     ' --- H: counters derived by hand ---------------------------------------------------------------------
-    ' L1I: 30 fetches x 4 bytes = 120 accesses; 21 cold lines + the loop conflict (LD and JNZ share an L1I
-    ' index, 3 passes x 2) = 27 misses, 93 hits. L2 is asked once per L1 miss: 27 + 10 = 37 = 6 hits (the loop
-    ' refills) + 31 misses (21 code lines + 10 data lines, all cold).
-    Check CacheMisses(LCA_CACHE_L1I) = 27 And CacheHits(LCA_CACHE_L1I) = 93, "H: L1I 93 hits / 27 misses"
+    ' L1I (one line of 8 B): 30 fetches x 4 bytes = 120 accesses; 11 cold code lines (000h-050h) + 6 refills of
+    ' the loop (LD at 03Ch and DEC/JNZ at 040h are in different lines, 3 passes x 2) = 17 misses, 103 hits.
+    ' L2 is asked once per L1 miss: 17 + 10 = 27 = 6 hits (the loop refills) + 21 misses (11 code + 10 data).
+    Check CacheMisses(LCA_CACHE_L1I) = 17 And CacheHits(LCA_CACHE_L1I) = 103, "H: L1I 103 hits / 17 misses"
     Check CacheHits(LCA_CACHE_L1I) + CacheMisses(LCA_CACHE_L1I) = 120, "H: 30 instructions x 4 bytes = 120 L1I accesses"
-    Check CacheHits(LCA_CACHE_L2) = 6 And CacheMisses(LCA_CACHE_L2) = 31, "H: L2 6 hits / 31 misses"
+    Check CacheHits(LCA_CACHE_L2) = 6 And CacheMisses(LCA_CACHE_L2) = 21, "H: L2 6 hits / 21 misses"
     Check CacheHits(LCA_CACHE_L2) + CacheMisses(LCA_CACHE_L2) = CacheMisses(LCA_CACHE_L1I) + CacheMisses(LCA_CACHE_L1D), _
           "H: L2 is consulted exactly once per L1 miss"
-    Check CacheRamFills() = 31, "H: 31 RAM line fills = L2 misses"
+    Check CacheRamFills() = 21, "H: 21 RAM line fills = L2 misses"
     For i = 0 To 10
         Check MemDemoObservedCounter(i) = MemDemoExpectedCounter(i), "H: " & MemDemoCounterName(i) & " = " & CStr(MemDemoExpectedCounter(i)) & _
               " (got " & CStr(MemDemoObservedCounter(i)) & ")"

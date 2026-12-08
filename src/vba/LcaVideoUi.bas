@@ -341,6 +341,7 @@ Public Sub VdEjecutarHoja(ByVal n As Long)
         If VdAnimar() And Not ws Is Nothing Then VdRefrescarHoja n
         If ExecStatus() <> EXEC_READY Then Exit For
         If VdAnimar() Then DoEvents
+        LcaEsperar
     Next i
     Call LcaSincronizar
 End Sub

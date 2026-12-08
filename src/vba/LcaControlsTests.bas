@@ -14,6 +14,10 @@ Public Sub VerificarControlesP18()
     prevSpeed = FlowSpeed()
 
     ' --- A: program catalogue ---------------------------------------------------------------------
+    FlowSetDelayMs 5000
+    Check FlowDelayMs() = FLOW_MAX_DELAY_MS, "A: delay is limited to 2000 ms"
+    FlowSetDelayMs -1
+    Check FlowDelayMs() = 0, "A: delay cannot be negative"
     Check LCA_PROGRAM_COUNT = 9, "A: nine programs in the catalogue"
     For i = 0 To LCA_PROGRAM_COUNT - 1
         Check Len(LcaProgramaNombre(i)) > 0 And InStr(LcaProgramaNombre(i), ",") = 0, "A: name " & CStr(i) & " usable in a list"

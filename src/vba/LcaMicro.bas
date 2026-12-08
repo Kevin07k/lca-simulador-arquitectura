@@ -123,6 +123,16 @@ Public Sub MicroRecord(ByVal pc As Long, ByVal op As Long, ByVal r As Long, ByVa
             AddStep "T6  " & rn & " -> MDR", rn & "=" & H2(CpuReadRegister(r)), "", MIC_EN_AX + r, MIC_LD_MDR
             AddStep "T7  MDR -> MEM (escritura write-through)", "dato=" & H2(CpuReadRegister(r)), "", _
                     MIC_MEM_W, MIC_EN_MDR
+        Case &H14                                  ' indirect load: MAR = 100h + BX
+            AddStep "T5  BX -> MAR  (base de datos 100h)", "VA=" & H3(ExecLastDataVA()), "", MIC_EN_AX + 1, MIC_LD_MAR
+            AddStep "T6  MEM -> MDR (lectura de datos: L1D / L2 / RAM)", "dato=" & H2(CpuReadRegister(r)), "", _
+                    MIC_MEM_R, MIC_EN_MEM, MIC_LD_MDR
+            AddStep "T7  MDR -> " & rn, rn & "=" & H2(CpuReadRegister(r)), "", MIC_EN_MDR, MIC_LD_AX + r
+        Case &H15                                  ' indirect store
+            AddStep "T5  BX -> MAR  (base de datos 100h)", "VA=" & H3(ExecLastDataVA()), "", MIC_EN_AX + 1, MIC_LD_MAR
+            AddStep "T6  " & rn & " -> MDR", rn & "=" & H2(CpuReadRegister(r)), "", MIC_EN_AX + r, MIC_LD_MDR
+            AddStep "T7  MDR -> MEM (escritura write-through)", "dato=" & H2(CpuReadRegister(r)), "", _
+                    MIC_MEM_W, MIC_EN_MDR
         Case &H20, &H21
             AddStep "T5  " & rn & " -> A (entrada A de la ALU)", rn & "=" & H2(a0), "", MIC_EN_AX + r, MIC_LD_A
             AddStep "T6  ALU(A " & IIf(op = &H20, "+", "-") & " " & sn & ") -> " & rn & " + banderas", _

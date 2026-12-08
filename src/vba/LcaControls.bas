@@ -124,9 +124,20 @@ End Sub
 ' Read by the RUN loops after every instruction (stepsDone = instructions completed in this RUN).
 Public Function LcaPausaPedida(ByVal stepsDone As Long) As Boolean
     DoEvents
+    If stepsDone > 0 Then LcaEsperar
     If mPause Then LcaPausaPedida = True
     If mPauseAt > 0 And stepsDone >= mPauseAt Then LcaPausaPedida = True
 End Function
+
+' Delay chosen with the slider. Sleeps in short slices so PAUSA keeps answering.
+Public Sub LcaEsperar()
+    Dim waited As Long
+    Do While waited < FlowDelayMs() And Not mPause
+        FlowSleepMs 50
+        waited = waited + 50
+        DoEvents
+    Loop
+End Sub
 
 ' A RUN that starts now forgets an old PAUSA click (the test hook stays).
 Public Sub LcaPausaOlvidarClic()

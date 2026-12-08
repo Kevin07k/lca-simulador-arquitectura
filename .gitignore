@@ -6,3 +6,7 @@ outputs/
 
 # Build output
 workbook/LCA.build.xlsm
+
+# Entorno de Python del modulo cuantico
+quantum/.venv/
+__pycache__/
