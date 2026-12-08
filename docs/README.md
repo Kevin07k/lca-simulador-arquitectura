@@ -3,6 +3,11 @@
 Índice de guías por tarea. Cada guía es bilingüe (English / Español) salvo que se indique.
 Index of task guides. Each guide is bilingual unless noted.
 
+## Portal del examen final / Final exam portal
+
+[index.html](index.html): portal estático bilingüe para GitHub Pages (`main`, carpeta `/docs`), sin compilación. Fotos, roles, bios, videos y diapositivas pendientes se rellenan en [portal/data.js](portal/data.js).
+Bilingual static portal for GitHub Pages (`main`, `/docs` folder), no build step. Pending photos, roles, bios, videos and slides are filled in [portal/data.js](portal/data.js).
+
 ## Contratos y flujo / Contracts and workflow
 
 | Documento / Document | Contenido / Content |
