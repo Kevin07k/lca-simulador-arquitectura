@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LCA — Simulador de Arquitectura de Computadoras · UCB SIS-131</title>
+  <meta name="description" content="Examen final SIS-131, UCB San Pablo Santa Cruz: simulador de arquitectura en Excel y VBA del equipo LCA. Final exam portal of the LCA team.">
+  <link rel="icon" type="image/png" href="img/lca-chip.png">
+  <link rel="stylesheet" href="portal/style.css">
+</head>
+<body>
+  <a class="skip" href="#main"><span data-lang="es">Saltar al contenido</span><span data-lang="en">Skip to content</span></a>
+
+  <header class="letterhead">
+    <div class="wrap">
+      <div>
+        <strong>Universidad Católica Boliviana «San Pablo»</strong>
+        <span data-lang="es">Sede Santa Cruz</span><span data-lang="en">Santa Cruz campus</span>
+      </div>
+      <div class="course">
+        <strong><span data-lang="es">SIS-131 Arquitectura de Computadoras</span><span data-lang="en">SIS-131 Computer Architecture</span></strong>
+        <span data-lang="es">Docente:</span><span data-lang="en">Lecturer:</span> Ing. Paulo César Loayza Carrasco
+      </div>
+    </div>
+  </header>
+
+  <div class="topbar">
+    <div class="wrap">
+      <a class="brand" href="#main"><img src="img/lca-chip.png" alt="" width="38" height="38">LCA</a>
+      <nav id="nav" aria-label="Secciones" data-label-es="Secciones" data-label-en="Sections">
+        <a href="#equipo"><span data-lang="es">Equipo</span><span data-lang="en">Team</span></a>
+        <a href="#manual">Manual</a>
+        <a href="#cuantica"><span data-lang="es">Cuántica</span><span data-lang="en">Quantum</span></a>
+        <a href="#videos">Videos</a>
+        <a href="#recursos"><span data-lang="es">Recursos</span><span data-lang="en">Resources</span></a>
+      </nav>
+      <div class="lang" role="group" aria-label="Idioma" data-label-es="Idioma" data-label-en="Language">
+        <button type="button" value="es" aria-pressed="true" lang="es">ES</button>
+        <button type="button" value="en" aria-pressed="false" lang="en">EN</button>
+      </div>
+      <button id="menu" type="button" aria-expanded="false" aria-controls="nav"><span data-lang="es">Menú</span><span data-lang="en">Menu</span></button>
+    </div>
+  </div>
+
+  <main id="main">
+    <div class="hero">
+      <div class="wrap">
+        <div>
+          <div class="kicker"><span data-lang="es">Examen final · Equipo LCA · Versión 1.0</span><span data-lang="en">Final exam · LCA team · Version 1.0</span></div>
+          <h1><span data-lang="es">Un computador completo dentro de Excel</span><span data-lang="en">A complete computer inside Excel</span></h1>
+          <p data-lang="es">Simulador en Excel con macros VBA de un computador mononúcleo: CPU con cuatro registros y ALU, buses tri-estado con micro-palabra de control, cachés L1I, L1D y L2, memoria virtual paginada, teclado y LCD 8x1 mapeados en RAM.</p>
+          <p data-lang="en">An Excel and VBA simulator of a single-core computer: a CPU with four registers and an ALU, tri-state buses with a control micro-word, L1I, L1D and L2 caches, paged virtual memory, and a keyboard and 8x1 LCD mapped in RAM.</p>
+          <div class="actions">
+            <a class="btn primary" href="https://github.com/Kevin07k/lca-simulador-arquitectura/raw/main/workbook/LCA.xlsm"><span data-lang="es">Descargar LCA.xlsm</span><span data-lang="en">Download LCA.xlsm</span></a>
+            <a class="btn" href="#manual"><span data-lang="es">Leer el manual</span><span data-lang="en">Read the manual</span></a>
+            <a class="btn" href="#videos"><span data-lang="es">Ver los videos</span><span data-lang="en">Watch the videos</span></a>
+          </div>
+        </div>
+        <img src="img/lca-chip.png" width="260" height="260" alt="Logo del equipo LCA: chip azul" data-alt-es="Logo del equipo LCA: chip azul" data-alt-en="LCA team logo: a blue chip">
+      </div>
+    </div>
+
+    <section id="equipo">
+      <div class="wrap">
+        <h2><span data-lang="es">Equipo LCA</span><span data-lang="en">LCA team</span></h2>
+        <p class="lead" data-lang="es">Dos integrantes. El trabajo se organizó en un tablero Kanban, con una rama por tarea y revisión por Pull Request.</p>
+        <p class="lead" data-lang="en">Two members. Work was organised on a Kanban board, with one branch per task and review through Pull Requests.</p>
+        <div id="team-list" class="grid-2"></div>
+        <noscript><p>Kevin (<a href="https://github.com/Kevin07k">@Kevin07k</a>) · Javier (<a href="https://github.com/Javiertorricos">@Javiertorricos</a>)</p></noscript>
+      </div>
+    </section>
+
+    <section id="manual" class="alt">
+      <div class="wrap">
+        <h2><span data-lang="es">Manual del simulador</span><span data-lang="en">Simulator manual</span></h2>
+        <p class="lead" data-lang="es">Del archivo descargado a un programa en ejecución. Los nombres de hojas y botones aparecen como están en el libro. Pulsa una captura para ampliarla.</p>
+        <p class="lead" data-lang="en">From the downloaded file to a running program. Sheet and button names appear as in the workbook, which is in Spanish. Select a screenshot to enlarge it.</p>
+        <ul class="toc">
+          <li><a href="#m-instalar"><span data-lang="es">Instalar</span><span data-lang="en">Install</span></a></li>
+          <li><a href="#m-maquina"><span data-lang="es">Máquina</span><span data-lang="en">Machine</span></a></li>
+          <li><a href="#m-procesador"><span data-lang="es">Procesador</span><span data-lang="en">Processor</span></a></li>
+          <li><a href="#m-buses">Buses</a></li>
+          <li><a href="#m-cache"><span data-lang="es">Caché</span><span data-lang="en">Cache</span></a></li>
+          <li><a href="#m-virtual"><span data-lang="es">Memoria virtual</span><span data-lang="en">Virtual memory</span></a></li>
+          <li><a href="#m-io"><span data-lang="es">Teclado y LCD</span><span data-lang="en">Keyboard and LCD</span></a></li>
+          <li><a href="#m-programas"><span data-lang="es">Programas</span><span data-lang="en">Programs</span></a></li>
+        </ul>
+
+        <article class="step card" id="m-instalar">
+          <div>
+            <h3><span data-lang="es">1. Instalar y verificar</span><span data-lang="en">1. Install and verify</span></h3>
+            <ol data-lang="es">
+              <li>Requisitos: Windows y Microsoft Excel de escritorio (probado con Excel 16). Excel en línea, Mac y LibreOffice no ejecutan estas macros.</li>
+              <li>Descargar <code>LCA.xlsm</code>.</li>
+              <li>Si Windows lo bloquea: clic derecho → Propiedades → <b>Desbloquear</b> → Aceptar.</li>
+              <li>Abrirlo y pulsar <b>Habilitar contenido</b>.</li>
+              <li>En la portada pulsar <b>VERIFICAR TODO</b>: debe aparecer <code>ALL PASS</code>.</li>
+            </ol>
+            <ol data-lang="en">
+              <li>Requirements: Windows and desktop Microsoft Excel (tested with Excel 16). Excel for the web, Mac and LibreOffice do not run these macros.</li>
+              <li>Download <code>LCA.xlsm</code>.</li>
+              <li>If Windows blocks it: right-click → Properties → <b>Unblock</b> → OK.</li>
+              <li>Open it and select <b>Enable Content</b>.</li>
+              <li>On the cover, press <b>VERIFICAR TODO</b> (verify all): it must show <code>ALL PASS</code>.</li>
+            </ol>
+          </div>
+          <a class="shot" href="img/G_portada.png"><img src="img/G_portada.png" width="1715" height="682" loading="lazy" alt="Portada del libro" data-alt-es="Portada del libro con las tarjetas y la verificación" data-alt-en="Workbook cover with its cards and the verification button"></a>
+        </article>
+
+        <article class="step card" id="m-maquina">
+          <div>
+            <h3><span data-lang="es">2. Cargar y ejecutar en la máquina</span><span data-lang="en">2. Load and run on the machine</span></h3>
+            <p data-lang="es">En la hoja <b>LCA</b> elegir un programa y pulsar <b>CARGAR</b>. Todos los bloques se actualizan a la vez.</p>
+            <p data-lang="en">On the <b>LCA</b> sheet, choose a program and press <b>CARGAR</b> (load). All blocks update together.</p>
+            <ul data-lang="es">
+              <li><b>PASO</b>: una instrucción.</li>
+              <li><b>EJECUTAR</b>: hasta <code>HLT</code>.</li>
+              <li><b>PAUSA</b> (o <code>Esc</code>) y <b>RESET</b>.</li>
+              <li><b>RETARDO</b> (0–2000 ms) frena la ejecución; <b>VELOCIDAD</b> cambia la animación.</li>
+            </ul>
+            <ul data-lang="en">
+              <li><b>PASO</b> (step): one instruction.</li>
+              <li><b>EJECUTAR</b> (run): until <code>HLT</code>.</li>
+              <li><b>PAUSA</b> (pause, or <code>Esc</code>) and <b>RESET</b>.</li>
+              <li><b>RETARDO</b> (delay, 0–2000 ms) slows execution; <b>VELOCIDAD</b> (speed) changes the animation.</li>
+            </ul>
+          </div>
+          <a class="shot" href="img/G_maquina.png"><img src="img/G_maquina.png" width="1692" height="1383" loading="lazy" alt="Máquina completa" data-alt-es="Máquina completa: CPU, tabla de páginas, cachés, RAM, swap, teclado y LCD" data-alt-en="Full machine: CPU, page table, caches, RAM, swap, keyboard and LCD"></a>
+        </article>
+
+        <article class="step card" id="m-procesador">
+          <div>
+            <h3><span data-lang="es">3. Registros, ALU y fases</span><span data-lang="en">3. Registers, ALU and phases</span></h3>
+            <p data-lang="es">La hoja <b>1 Procesador</b> muestra AX, BX, CX y DX bit a bit, la ALU, las banderas ZF, CF y SF y la fase en curso: Fetch, Decode, Execute o Store.</p>
+            <p data-lang="en">Sheet <b>1 Procesador</b> shows AX, BX, CX and DX bit by bit, the ALU, the ZF, CF and SF flags and the current phase: Fetch, Decode, Execute or Store.</p>
+          </div>
+          <a class="shot" href="img/G_procesador.png"><img src="img/G_procesador.png" width="1151" height="672" loading="lazy" alt="Hoja 1 Procesador" data-alt-es="Hoja 1 Procesador" data-alt-en="Sheet 1, Processor"></a>
+        </article>
+
+        <article class="step card" id="m-buses">
+          <div>
+            <h3><span data-lang="es">4. Buses y micro-palabra</span><span data-lang="en">4. Buses and micro-word</span></h3>
+            <p data-lang="es">En <b>2 Buses</b> avanzar micro-paso a micro-paso: se ilumina el único buffer que conduce y los demás quedan en High-Z. La unidad de control emite 25 señales por pulso de reloj.</p>
+            <p data-lang="en">On <b>2 Buses</b>, advance one micro-step at a time: the only driving buffer lights up and the rest stay in High-Z. The control unit emits 25 signals per clock pulse.</p>
+          </div>
+          <a class="shot" href="img/G_buses.png"><img src="img/G_buses.png" width="1151" height="672" loading="lazy" alt="Hoja 2 Buses" data-alt-es="Hoja 2 Buses: buffers tri-estado y señales de control" data-alt-en="Sheet 2, Buses: tri-state buffers and control signals"></a>
+        </article>
+
+        <article class="step card" id="m-cache">
+          <div>
+            <h3><span data-lang="es">5. Caché</span><span data-lang="en">5. Cache</span></h3>
+            <p data-lang="es">En <b>3 Cache</b> se ven las líneas de L1I (8 B), L1D (8 B) y L2 (32 B), los aciertos y los fallos. <b>PASO A PASO</b> recorre cada etapa.</p>
+            <p data-lang="en">Sheet <b>3 Cache</b> shows the lines of L1I (8 B), L1D (8 B) and L2 (32 B), with hits and misses. <b>PASO A PASO</b> (step by step) walks through each stage.</p>
+          </div>
+          <a class="shot" href="img/G_cache.png"><img src="img/G_cache.png" width="1151" height="672" loading="lazy" alt="Hoja 3 Cache" data-alt-es="Hoja 3 Cache" data-alt-en="Sheet 3, Cache"></a>
+        </article>
+
+        <article class="step card" id="m-virtual">
+          <div>
+            <h3><span data-lang="es">6. Memoria virtual</span><span data-lang="en">6. Virtual memory</span></h3>
+            <p data-lang="es">En <b>4 Memoria Virtual</b> se ven las 16 páginas, los 8 marcos, el puntero CLOCK y el swap. Un acceso a una página ausente produce un fallo de página y el acceso se reintenta.</p>
+            <p data-lang="en">Sheet <b>4 Memoria Virtual</b> shows the 16 pages, the 8 frames, the CLOCK pointer and swap. Accessing an absent page raises a page fault and the access is retried.</p>
+          </div>
+          <a class="shot" href="img/G_memoria_virtual.png"><img src="img/G_memoria_virtual.png" width="1151" height="672" loading="lazy" alt="Hoja 4 Memoria Virtual" data-alt-es="Hoja 4 Memoria Virtual" data-alt-en="Sheet 4, Virtual memory"></a>
+        </article>
+
+        <article class="step card" id="m-io">
+          <div>
+            <h3><span data-lang="es">7. Teclado y LCD</span><span data-lang="en">7. Keyboard and LCD</span></h3>
+            <p data-lang="es">En <b>5 Teclado y LCD</b>: <b>CARGAR ECO</b>, <b>TECLEAR HOLA</b> y <b>EJECUTAR</b>. Con la cola vacía la CPU espera; el punto termina el programa.</p>
+            <p data-lang="en">On <b>5 Teclado y LCD</b>: <b>CARGAR ECO</b> (load echo), <b>TECLEAR HOLA</b> (type HOLA) and <b>EJECUTAR</b> (run). With an empty queue the CPU waits; a period ends the program.</p>
+          </div>
+          <a class="shot" href="img/G_teclado_lcd.png"><img src="img/G_teclado_lcd.png" width="1151" height="672" loading="lazy" alt="Hoja 5 Teclado y LCD" data-alt-es="Hoja 5 Teclado y LCD" data-alt-en="Sheet 5, Keyboard and LCD"></a>
+        </article>
+
+        <article class="step card" id="m-programas">
+          <div>
+            <h3><span data-lang="es">8. Crear, editar y borrar programas</span><span data-lang="en">8. Create, edit and delete programs</span></h3>
+            <p data-lang="es">En <b>6 Programas</b> caben 16 programas, guardados dentro del libro.</p>
+            <p data-lang="en">Sheet <b>6 Programas</b> holds up to 16 programs, saved inside the workbook.</p>
+            <div class="scroll" data-lang="es">
+              <table>
+                <tr><th>Para</th><th>Pasos</th></tr>
+                <tr><td>Crear</td><td><b>NUEVO</b>, escribir nombre y código, <b>GUARDAR</b></td></tr>
+                <tr><td>Editar</td><td>Clic en el programa, cambiar el código, <b>GUARDAR</b></td></tr>
+                <tr><td>Borrar</td><td>Clic en el programa, <b>BORRAR</b>, confirmar</td></tr>
+                <tr><td>Recuperar</td><td><b>RESTAURAR</b> recrea los programas de catálogo borrados</td></tr>
+                <tr><td>Ejecutar</td><td><b>ENSAMBLAR+CARGAR</b>, luego <b>PASO</b> o <b>EJECUTAR</b></td></tr>
+              </table>
+            </div>
+            <div class="scroll" data-lang="en">
+              <table>
+                <tr><th>To</th><th>Steps</th></tr>
+                <tr><td>Create</td><td><b>NUEVO</b> (new), type name and code, <b>GUARDAR</b> (save)</td></tr>
+                <tr><td>Edit</td><td>Click the program, change the code, <b>GUARDAR</b></td></tr>
+                <tr><td>Delete</td><td>Click the program, <b>BORRAR</b> (delete), confirm</td></tr>
+                <tr><td>Recover</td><td><b>RESTAURAR</b> (restore) recreates deleted catalogue programs</td></tr>
+                <tr><td>Run</td><td><b>ENSAMBLAR+CARGAR</b> (assemble and load), then <b>PASO</b> or <b>EJECUTAR</b></td></tr>
+              </table>
+            </div>
+          </div>
+          <a class="shot" href="img/G_programas.png"><img src="img/G_programas.png" width="1151" height="672" loading="lazy" alt="Hoja 6 Programas" data-alt-es="Hoja 6 Programas: lista y editor de ensamblador" data-alt-en="Sheet 6, Programs: list and assembly editor"></a>
+        </article>
+
+        <p class="actions">
+          <a class="btn" href="https://github.com/Kevin07k/lca-simulador-arquitectura/blob/main/docs/DOCUMENTACION_TECNICA_ES.md" data-href-es="https://github.com/Kevin07k/lca-simulador-arquitectura/blob/main/docs/DOCUMENTACION_TECNICA_ES.md" data-href-en="https://github.com/Kevin07k/lca-simulador-arquitectura/blob/main/docs/TECHNICAL_DOCUMENTATION_EN.md"><span data-lang="es">Documentación técnica (ISA, memoria, trazas)</span><span data-lang="en">Technical documentation (ISA, memory, traces)</span></a>
+        </p>
+      </div>
+    </section>
+
+    <section id="cuantica">
+      <div class="wrap">
+        <h2><span data-lang="es">Computación cuántica</span><span data-lang="en">Quantum computing</span></h2>
+        <p class="lead" data-lang="es">Un qubit es una superposición α|0⟩ + β|1⟩ con |α|² + |β|² = 1. Al medirlo sale un solo valor y la superposición se pierde. Preparamos un estado de Bell con dos compuertas y lo medimos 1024 veces.</p>
+        <p class="lead" data-lang="en">A qubit is a superposition α|0⟩ + β|1⟩ with |α|² + |β|² = 1. Measuring it returns a single value and the superposition is lost. We prepare a Bell state with two gates and measure it 1024 times.</p>
+        <div class="card formula">|00⟩ → H → (|00⟩ + |10⟩)/√2 → CNOT → (|00⟩ + |11⟩)/√2</div>
+
+        <div class="grid-2">
+          <figure class="card">
+            <a class="shot" href="img/Q_circuito_bell.png"><img src="img/Q_circuito_bell.png" width="694" height="382" loading="lazy" alt="Circuito de Bell" data-alt-es="Circuito de Bell: compuerta H, CNOT y medición" data-alt-en="Bell circuit: H gate, CNOT and measurement"></a>
+            <figcaption><span data-lang="es">Hadamard sobre q0 y CNOT de q0 a q1.</span><span data-lang="en">Hadamard on q0 and CNOT from q0 to q1.</span></figcaption>
+          </figure>
+          <figure class="card">
+            <a class="shot" href="img/Q_histograma_bell.png"><img src="img/Q_histograma_bell.png" width="1006" height="751" loading="lazy" alt="Histograma" data-alt-es="Histograma de 1024 mediciones: solo salen 00 y 11" data-alt-en="Histogram of 1024 shots: only 00 and 11 appear"></a>
+            <figcaption><span data-lang="es">Semilla 131, 1024 repeticiones: 00 = 492 (48,0 %) y 11 = 532 (52,0 %); 01 y 10 = 0.</span><span data-lang="en">Seed 131, 1024 shots: 00 = 492 (48.0 %) and 11 = 532 (52.0 %); 01 and 10 = 0.</span></figcaption>
+          </figure>
+        </div>
+
+        <div class="grid-3">
+          <article class="card">
+            <h3><span data-lang="es">Hardware</span><span data-lang="en">Hardware</span></h3>
+            <p data-lang="es">Los <b>transmones</b> superconductores son rápidos y se fabrican como chips, pero pierden coherencia pronto y trabajan a 10–15 mK. Los <b>iones atrapados</b> son muy coherentes y precisos, pero lentos y difíciles de escalar.</p>
+            <p data-lang="en">Superconducting <b>transmons</b> are fast and built as chips, but lose coherence quickly and operate at 10–15 mK. <b>Trapped ions</b> are very coherent and accurate, but slow and hard to scale.</p>
+          </article>
+          <article class="card">
+            <h3><span data-lang="es">Arquitectura híbrida</span><span data-lang="en">Hybrid architecture</span></h3>
+            <p data-lang="es">La QPU es un coprocesador. La CPU clásica compila el circuito, la electrónica de control envía los pulsos y la CPU recibe los bits y decide el paso siguiente.</p>
+            <p data-lang="en">The QPU is a coprocessor. The classical CPU compiles the circuit, control electronics send the pulses, and the CPU receives the bits and decides the next step.</p>
+          </article>
+          <article class="card">
+            <h3><span data-lang="es">Frente a Von Neumann</span><span data-lang="en">Versus Von Neumann</span></h3>
+            <p data-lang="es">La QPU no tiene PC ni busca instrucciones, no copia estados desconocidos, sus compuertas son reversibles y leer destruye la superposición.</p>
+            <p data-lang="en">The QPU has no PC and fetches no instructions, cannot copy unknown states, uses reversible gates, and reading destroys the superposition.</p>
+          </article>
+        </div>
+
+        <h3 style="margin-top:28px"><span data-lang="es">Ejecutar el script de Qiskit (PowerShell, desde la raíz del repositorio)</span><span data-lang="en">Run the Qiskit script (PowerShell, from the repository root)</span></h3>
+        <pre><code>py -3.12 -m venv quantum\.venv
+quantum\.venv\Scripts\python.exe -m pip install -r quantum\requirements.txt
+quantum\.venv\Scripts\python.exe quantum\bell.py --seed 131 --images docs\img</code></pre>
+        <p data-lang="es">La hoja <b>8 Cuantica</b> del libro es una simulación educativa en VBA; no sustituye al script. Qiskit escribe q0 a la derecha y la hoja, a la izquierda.</p>
+        <p data-lang="en">Workbook sheet <b>8 Cuantica</b> is an educational VBA simulation; it does not replace the script. Qiskit writes q0 on the right, the sheet on the left.</p>
+        <p class="actions">
+          <a class="btn" href="https://github.com/Kevin07k/lca-simulador-arquitectura/blob/main/docs/CUANTICA_ES.md" data-href-es="https://github.com/Kevin07k/lca-simulador-arquitectura/blob/main/docs/CUANTICA_ES.md" data-href-en="https://github.com/Kevin07k/lca-simulador-arquitectura/blob/main/docs/QUANTUM_EN.md"><span data-lang="es">Documento completo</span><span data-lang="en">Full document</span></a>
+          <a class="btn" href="https://github.com/Kevin07k/lca-simulador-arquitectura/blob/main/quantum/bell.py">bell.py</a>
+        </p>
+      </div>
+    </section>
+
+    <section id="videos" class="alt">
+      <div class="wrap">
+        <h2><span data-lang="es">Galería de videos</span><span data-lang="en">Video gallery</span></h2>
+        <p class="lead" data-lang="es">16 videos en 8 pares: uno teórico y uno práctico por tema, con subtítulos (CC).</p>
+        <p class="lead" data-lang="en">16 videos in 8 pairs: one theory and one practice video per topic, with captions (CC).</p>
+        <div id="video-list"></div>
+        <noscript><p>JavaScript es necesario para la galería. / JavaScript is required for the gallery.</p></noscript>
+      </div>
+    </section>
+
+    <section id="recursos">
+      <div class="wrap">
+        <h2><span data-lang="es">Recursos</span><span data-lang="en">Resources</span></h2>
+        <div class="grid-2">
+          <article class="card">
+            <h3><span data-lang="es">Simulador</span><span data-lang="en">Simulator</span></h3>
+            <p data-lang="es">Libro de Excel con macros. Habilita las macros solo si confías en el código revisado del repositorio.</p>
+            <p data-lang="en">Macro-enabled Excel workbook. Enable macros only if you trust the reviewed code in the repository.</p>
+            <a class="btn primary" href="https://github.com/Kevin07k/lca-simulador-arquitectura/raw/main/workbook/LCA.xlsm"><span data-lang="es">Descarga directa</span><span data-lang="en">Direct download</span></a>
+          </article>
+          <article class="card">
+            <h3><span data-lang="es">Código fuente</span><span data-lang="en">Source code</span></h3>
+            <p data-lang="es">Módulos VBA, programas en ensamblador, pruebas y documentación.</p>
+            <p data-lang="en">VBA modules, assembly programs, tests and documentation.</p>
+            <a class="btn" href="https://github.com/Kevin07k/lca-simulador-arquitectura"><span data-lang="es">Repositorio en GitHub</span><span data-lang="en">GitHub repository</span></a>
+          </article>
+          <article class="card">
+            <h3><span data-lang="es">Gestión</span><span data-lang="en">Management</span></h3>
+            <p data-lang="es">Tablero Kanban del proyecto en GitHub Projects.</p>
+            <p data-lang="en">The project Kanban board on GitHub Projects.</p>
+            <a class="btn" href="https://github.com/users/Kevin07k/projects/4"><span data-lang="es">Abrir el tablero</span><span data-lang="en">Open the board</span></a>
+          </article>
+          <article class="card">
+            <h3><span data-lang="es">Diapositivas</span><span data-lang="en">Slides</span></h3>
+            <p data-lang="es">Material de apoyo de las presentaciones.</p>
+            <p data-lang="en">Supporting material for the presentations.</p>
+            <div id="slides-slot"></div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span data-lang="es">Equipo LCA · SIS-131 Arquitectura de Computadoras · UCB San Pablo, sede Santa Cruz</span>
+      <span data-lang="en">LCA team · SIS-131 Computer Architecture · UCB San Pablo, Santa Cruz campus</span>
+    </div>
+  </footer>
+
+  <dialog id="zoom" aria-label="Captura ampliada" data-label-es="Captura ampliada" data-label-en="Enlarged screenshot"><img alt=""></dialog>
+
+  <script src="portal/data.js"></script>
+  <script src="portal/app.js"></script>
+</body>
+</html>
