@@ -132,49 +132,66 @@ window.GUIONES = {
   }
 };
 
-/* Teleprompter: G abre (o trae al frente) una ventana con el guion de la diapositiva actual. */
+/* Teleprompter: G abre (o trae al frente) una ventana con el guion, como texto corrido.
+   Teoría: sigue al capítulo de la diapositiva. Práctica: ↓ / → avanzan, ↑ / ← retroceden, o clic en una línea.
+   + / − cambian el tamaño de la letra. La ventana es aparte: en OBS captura solo la ventana de la diapositiva o de Excel. */
 (function () {
   const m = location.pathname.match(/par(\d)(-dron)?\.html$/i);
   if (!m) return;
   const g = window.GUIONES['par' + m[1]];
   if (!g) return;
   const mode = m[2] ? 'teoria' : 'practica';
-  let idx = 0, win = null;
-  const css = `body{font-family:'Segoe UI',sans-serif;background:#0b1120;color:#e2e8f0;margin:0;padding:22px 30px}
-    .k{color:#94a3b8;font-size:15px;letter-spacing:.04em}h2{color:#7dd3fc;margin:8px 0 6px}h3{color:#7dd3fc;margin:22px 0 4px}
-    .v{font-size:27px;line-height:1.5}.a{color:#facc15;font-size:16px;margin:2px 0}.n{color:#64748b;margin-top:18px}
-    .p .v{font-size:21px}`;
-  function body() {
-    if (mode === 'teoria') {
-      const c = g.teoria[idx] || { t: '', v: '' }, nx = g.teoria[idx + 1];
-      return `<div class="k">${g.titulo} · TEORÍA · ${idx + 1}/${g.teoria.length}</div><h2>${c.t}</h2>
-        <p class="v">${c.v}</p><p class="n">Sigue: ${nx ? nx.t : 'fin del video'}</p>`;
-    }
-    return `<div class="p"><div class="k">${g.titulo} · PRÁCTICA EN EXCEL (amarillo = en pantalla)</div>` +
-      g.practica.map((e, i) => `<h3>${i + 1}. ${e.t}</h3><p class="a">▶ ${e.a}</p><p class="v">${e.v}</p>`).join('') + '</div>';
+  const items = g[mode];
+  let idx = 0, size = 34, win = null, box = null;
+  const css = `html,body{margin:0;height:100%;background:#0b1120;color:#e2e8f0;font-family:'Segoe UI',system-ui,sans-serif}
+    #pt-bar{position:fixed;top:0;left:0;right:0;z-index:3;padding:8px 18px;background:#0b1120ee;color:#64748b;font-size:13px;letter-spacing:.04em;display:flex;justify-content:space-between;border-bottom:1px solid #1e293b}
+    #pt-scroll{position:absolute;top:34px;bottom:0;left:0;right:0;overflow-y:auto;scroll-behavior:smooth;padding:34vh 6% 40vh;-webkit-mask-image:linear-gradient(transparent 0,#000 18%,#000 82%,transparent 100%);mask-image:linear-gradient(transparent 0,#000 18%,#000 82%,transparent 100%)}
+    #pt-scroll::-webkit-scrollbar{display:none}
+    .pt-l{margin:0 0 .9em;line-height:1.5;opacity:.28;transition:opacity .6s ease,transform .6s ease;transform-origin:left center;cursor:pointer}
+    .pt-l.past{opacity:.22}.pt-l.next{opacity:.5}.pt-l.cur{opacity:1;transform:scale(1.03)}
+    .pt-t{font-size:.4em;color:#7dd3fc;letter-spacing:.08em;text-transform:uppercase;margin-bottom:.2em}
+    .pt-a{font-size:.5em;color:#facc15;margin-bottom:.25em}`;
+  function build(root) {
+    root.innerHTML = `<div id="pt-bar"><span>${g.titulo} · ${mode === 'teoria' ? 'TEORÍA' : 'PRÁCTICA'}</span><span>${mode === 'teoria' ? '← → siguen la diapositiva' : '↓ ↑ para avanzar'} · + − tamaño</span></div>
+      <div id="pt-scroll">${items.map((c, i) => `<div class="pt-l" data-i="${i}"><div class="pt-t">${c.t}</div>${c.a ? `<div class="pt-a">▶ ${c.a}</div>` : ''}${c.v}</div>`).join('')}</div>`;
+    root.querySelectorAll('.pt-l').forEach(p => p.addEventListener('click', () => { if (mode === 'practica') { idx = +p.dataset.i; render(); } }));
   }
-  let box = null;   /* plan B dentro de la página si el navegador bloquea la ventana */
+  function paint(root) {
+    const sc = root.querySelector('#pt-scroll'); if (!sc) return;
+    sc.style.fontSize = size + 'px';
+    const ls = sc.querySelectorAll('.pt-l');
+    ls.forEach((p, i) => { p.className = 'pt-l' + (i < idx ? ' past' : i === idx ? ' cur' : i === idx + 1 ? ' next' : ''); });
+    const cur = ls[idx];
+    if (cur) sc.scrollTo({ top: cur.offsetTop - sc.clientHeight * 0.34, behavior: 'smooth' });
+  }
   function render() {
-    if (win && !win.closed) win.document.body.innerHTML = body();
-    if (box) box.innerHTML = body() + '<p class="n">G cierra · permite ventanas emergentes para verlo aparte</p>';
+    if (win && !win.closed) paint(win.document);
+    if (box) paint(box);
   }
+  function step(d) { idx = Math.max(0, Math.min(items.length - 1, idx + d)); render(); }
   function inPage() {
     if (box) { box.remove(); box = null; return; }
     box = document.createElement('div');
-    box.style.cssText = 'position:fixed;left:2%;right:2%;bottom:2%;max-height:42%;overflow:auto;z-index:99999;' +
-      'background:rgba(11,17,32,.94);border:2px solid #facc15;border-radius:12px;padding:14px 24px;color:#e2e8f0;font-family:Segoe UI,sans-serif';
-    const st = document.createElement('style'); st.textContent = css.replace(/body\{[^}]*\}/, '').replace(/(^|\})\s*([.\w])/g, '$1 #guion-box $2');
-    box.id = 'guion-box'; document.head.append(st); document.body.append(box); render();
+    box.id = 'guion-box';
+    box.style.cssText = 'position:fixed;left:2%;right:2%;bottom:2%;height:45%;z-index:99999;border:2px solid #facc15;border-radius:12px;overflow:hidden;background:#0b1120';
+    const st = document.createElement('style');
+    st.textContent = css.replace(/html,body\{[^}]*\}/, '').replace(/#pt-bar\{position:fixed/, '#pt-bar{position:absolute').replace(/#pt-scroll\{position:absolute/, '#guion-box #pt-scroll{position:absolute');
+    document.head.append(st); document.body.append(box); build(box); render();
   }
   function open() {
     if (box) { inPage(); return; }
     if (win && !win.closed) { win.focus(); return; }
-    win = window.open('', 'guion-' + m[1], 'width=780,height=600');
+    win = window.open('', 'guion-' + m[1] + mode, 'width=860,height=700');
     if (!win) { inPage(); return; }
     win.document.title = 'Guion voz en off';
     const st = win.document.createElement('style'); st.textContent = css; win.document.head.append(st);
-    win.document.addEventListener('keydown', e => {   /* las flechas del teleprompter mueven la diapositiva */
-      if (['ArrowRight', 'ArrowLeft', ' ', 'PageDown', 'PageUp', 'Home'].includes(e.key)) {
+    build(win.document.body);
+    win.document.addEventListener('keydown', e => {
+      if (e.key === '+' || e.key === '=') { size = Math.min(70, size + 3); render(); return; }
+      if (e.key === '-') { size = Math.max(18, size - 3); render(); return; }
+      if (mode === 'practica' && ['ArrowDown', 'ArrowRight', ' ', 'PageDown'].includes(e.key)) { e.preventDefault(); step(1); return; }
+      if (mode === 'practica' && ['ArrowUp', 'ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); step(-1); return; }
+      if (['ArrowRight', 'ArrowLeft', ' ', 'PageDown', 'PageUp', 'Home'].includes(e.key)) {   /* teoría: mueve la diapositiva */
         e.preventDefault(); document.dispatchEvent(new KeyboardEvent('keydown', { key: e.key }));
       }
     });
@@ -183,6 +200,7 @@ window.GUIONES = {
   document.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName || '')) return;
     if (e.key.toLowerCase() === 'g') open();
+    else if (mode === 'practica' && (win || box) && ['ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); step(e.key === 'ArrowDown' ? 1 : -1); }
   });
-  window.Guion = { ir(n) { idx = n; render(); } };
+  window.Guion = { ir(n) { idx = Math.max(0, Math.min(items.length - 1, n)); render(); } };
 })();
