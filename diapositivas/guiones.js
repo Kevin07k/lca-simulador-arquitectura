@@ -1,0 +1,188 @@
+/* Guiones de voz en off (equipo LCA, SIS-131).
+   Un guion por video: 4 videos (pares 1, 5, 6 y 7), cada uno de 5 minutos como máximo.
+   teoria (parte 1): un texto por capítulo de la diapositiva 3D (parN-dron.html), en el mismo orden.
+   practica (parte 2): escenas en el libro Excel LCA (a = lo que se hace en pantalla, v = lo que se dice).
+   Tecla G en cualquier diapositiva: abre el teleprompter en otra ventana; sigue al capítulo actual
+   y las flechas también funcionan desde esa ventana. guiones.html muestra todo para imprimir. */
+window.GUIONES = {
+  par1: {
+    titulo: 'Par 1 · Von Neumann, registros y ciclo de instrucción',
+    teoria: [
+      { t: 'El modelo de Von Neumann', v: 'Hola, somos el equipo LCA. Veremos cómo funciona una computadora por dentro y cómo ejecuta cada instrucción.' },
+      { t: 'Programa almacenado', v: 'La idea de Von Neumann es el programa almacenado: instrucciones y datos viven juntos en la misma memoria.' },
+      { t: 'El procesador por fuera', v: 'Por fuera, el procesador es un chip cuyas patas llevan direcciones, datos y control.' },
+      { t: 'Capa por capa', v: 'Por dentro hay silicio con millones de transistores organizados en bloques.' },
+      { t: 'Una ciudad de circuitos', v: 'Parece una ciudad: registros, buses y la ALU. Nuestra máquina LCA es de ocho bits.' },
+      { t: 'Unidad de control', v: 'La unidad de control dirige: decodifica la instrucción y activa las señales en orden, con una micro-palabra de veinticinco señales.' },
+      { t: 'Registros AX, BX, CX y DX', v: 'AX, BX, CX y DX son los registros generales de ocho bits, la memoria más rápida.' },
+      { t: 'ALU y banderas', v: 'La ALU calcula y actualiza tres banderas: cero, acarreo y signo. Los saltos las leen.' },
+      { t: 'PC, IR, MAR y MDR', v: 'El PC apunta a la siguiente instrucción, el IR guarda la actual, y MAR y MDR llevan la dirección y el dato.' },
+      { t: 'El reloj', v: 'El reloj marca el ritmo: en cada pulso se da un paso.' },
+      { t: 'Los tres buses', v: 'Hay buses de direcciones, datos y control. Solo un dispositivo escribe a la vez; los demás quedan en alta impedancia.' },
+      { t: 'FETCH', v: 'En FETCH, el PC pasa al MAR y la instrucción de cuatro bytes llega al IR.' },
+      { t: 'DECODE', v: 'En DECODE, la unidad de control entiende qué instrucción es y qué registros usa.' },
+      { t: 'EXECUTE', v: 'En EXECUTE, la ALU opera o se decide un salto.' },
+      { t: 'STORE', v: 'En STORE se guarda el resultado. Con ADD AX, CX, cinco queda en AX y el PC pasa a 00Ch.' },
+      { t: 'Cuello de botella', v: 'Compartir un solo camino a la memoria es el cuello de botella de Von Neumann; por eso existen las cachés.' },
+      { t: 'Todo el recorrido', v: 'Buscar, decodificar, ejecutar y guardar. Ahora lo vemos en nuestro simulador.' }
+    ],
+    practica: [
+      { t: 'Cambiar a Excel', a: 'Abrir el libro LCA (ya con contenido habilitado).', v: 'Este es el simulador LCA, hecho en Excel con VBA.' },
+      { t: 'La hoja del procesador', a: 'Hoja 1 Procesador. Señalar los bloques.', v: 'En la hoja uno vemos la unidad de control, los registros en bits, la ALU, las banderas y la memoria.' },
+      { t: 'Cargar el ejemplo', a: 'CARGAR EJEMPLO.', v: 'Cargamos un programa que suma de cinco a uno. El PC está en 000h.' },
+      { t: 'Los primeros pasos', a: 'PASO dos veces.', v: 'Dos pasos: AX queda en cero y CX en cinco, el contador.' },
+      { t: 'La suma', a: 'PASO en ADD AX, CX. Señalar IR, ALU y AX.', v: 'En la suma se ven las cuatro fases: la instrucción llega al IR, la ALU suma y AX recibe cinco.' },
+      { t: 'El bucle', a: 'PASO en DEC CX y en JNZ. Señalar ZF.', v: 'CX baja a cuatro. Como no es cero, JNZ salta atrás.' },
+      { t: 'Hasta el final', a: 'EJECUTAR hasta HLT.', v: 'Al terminar, AX vale 0Fh, quince, y ZF quedó en uno.' },
+      { t: 'Una sola máquina', a: 'Señalar la franja verde de abajo.', v: 'La franja verde muestra la máquina que comparten todas las hojas.' },
+      { t: 'La traza', a: 'Abrir la hoja Logs.', v: 'En Logs queda la traza de cada instrucción.' },
+      { t: 'Cierre', a: 'Diapositiva final.', v: 'Ese es el ciclo de instrucción funcionando. Gracias.' }
+    ]
+  },
+  par5: {
+    titulo: 'Par 5 · Entrada y salida: teclado, cola y LCD',
+    teoria: [
+      { t: 'Del teclado a la pantalla', v: 'Hola, somos el equipo LCA. Seguiremos el viaje de una tecla hasta la pantalla.' },
+      { t: 'La CPU solo sabe leer y escribir bytes', v: 'La CPU no sabe qué es un teclado: solo lee y escribe bytes en direcciones. Por eso el dispositivo debe parecer memoria.' },
+      { t: 'E/S mapeada en memoria', v: 'Eso es la entrada y salida mapeada en memoria. En LCA, el marco siete está reservado y las instrucciones IN y OUT activan la señal IO.' },
+      { t: 'Dos zonas de 8 bytes', v: 'De E0h a E7h está la cola del teclado, y de E8h a EFh la memoria de video de la LCD.' },
+      { t: 'Se pulsa una tecla', v: 'Al pulsar una tecla se guarda su código ASCII; la H es 48h. La CPU todavía no hizo nada.' },
+      { t: 'Cola circular de 8 bytes', v: 'La cola es circular y FIFO: lo primero que entra es lo primero que sale. Tail marca dónde escribir y head dónde leer. Una novena tecla se rechaza.' },
+      { t: '¿Y si no hay teclas?', v: 'Si la cola está vacía, la CPU no da error: espera sin avanzar el PC.' },
+      { t: 'IN AX', v: 'IN AX pone la tecla más antigua en el bus, la carga en AX y avanza head.' },
+      { t: 'OUT AX', v: 'OUT AX pone AX en el bus, lo guarda en la celda del cursor y avanza el cursor.' },
+      { t: 'LCD 8x1', v: 'La pantalla tiene ocho caracteres; el noveno vuelve al inicio y pisa el primero.' },
+      { t: 'El programa ECO', v: 'El programa ECO repite: leer con IN, mostrar con OUT, y termina al recibir un punto.' },
+      { t: 'Entrada y salida en cuatro ideas', v: 'Dispositivos como memoria, cola FIFO, espera sin error y video en RAM. Ahora lo vemos en el simulador.' }
+    ],
+    practica: [
+      { t: 'Cambiar a Excel', a: 'Abrir el libro LCA.', v: 'Veremos el programa ECO en nuestro simulador.' },
+      { t: 'La hoja de teclado y LCD', a: 'Hoja 5 Teclado y LCD. Señalar cola y pantalla.', v: 'Arriba está la cola circular con head y tail; abajo, el teclado y la LCD.' },
+      { t: 'Cargar el programa', a: 'CARGAR ECO.', v: 'Cargar ECO pone el programa en memoria.' },
+      { t: 'La CPU espera', a: 'EJECUTAR con la cola vacía.', v: 'Con la cola vacía la máquina queda esperando; el PC se queda en IN.' },
+      { t: 'Teclear HOLA', a: 'TECLEAR HOLA. Señalar 48 4F 4C 41 y el tail.', v: 'Tecleamos HOLA: entran cuatro códigos ASCII y tail avanza.' },
+      { t: 'Paso a paso', a: 'PASO varias veces: IN y OUT.', v: 'IN saca la H hacia AX y OUT la escribe en la primera celda.' },
+      { t: 'Ejecutar', a: 'EJECUTAR.', v: 'Al ejecutar aparece HOLA y vuelve a esperar.' },
+      { t: 'Fin con punto', a: 'TECLEAR PUNTO y EJECUTAR.', v: 'Con un punto, el programa se detiene en HLT.' },
+      { t: 'Cola llena', a: 'DETALLE v, bloque P13: LLENAR (9).', v: 'Si metemos nueve teclas, entran ocho y la novena activa KBD_FULL.' },
+      { t: 'Cierre', a: 'Diapositiva final.', v: 'La tecla esperó en RAM hasta que la CPU la leyó. Gracias.' }
+    ]
+  },
+  par6: {
+    titulo: 'Par 6 · ISA, ensamblador y programas',
+    teoria: [
+      { t: 'Del mnemónico al código máquina', v: 'Hola, somos el equipo LCA. ¿Cómo entiende una CPU algo como ADD AX, CX?' },
+      { t: '¿Qué es una ISA?', v: 'La ISA es el contrato entre software y hardware: qué instrucciones existen y cómo se escriben en bytes.' },
+      { t: 'Cuatro bytes: opcode, R, X, H', v: 'En LCA cada instrucción mide cuatro bytes: opcode, R, X y H. MOV CX, #05h es 10, 02, 05, 00.' },
+      { t: 'Las familias de instrucciones', v: 'Hay instrucciones de datos, aritméticas, saltos y de entrada y salida.' },
+      { t: 'Una dirección en dos bytes', v: 'Las direcciones de nueve bits se reparten en H y X: 01h y 00h forman 100h.' },
+      { t: 'El programa es texto', v: 'Un programa empieza como texto, con etiquetas que dan nombre a direcciones.' },
+      { t: 'Primera pasada', v: 'En la primera pasada, el ensamblador anota la dirección de cada etiqueta.' },
+      { t: 'Segunda pasada', v: 'En la segunda traduce cada mnemónico a sus bytes.' },
+      { t: 'Errores antes de ejecutar', v: 'Si hay un error, indica línea y columna, y la máquina no cambia.' },
+      { t: 'El cargador', v: 'El cargador copia el programa a las páginas virtuales y reinicia la CPU con el PC en cero.' },
+      { t: 'La CPU lee los bytes', v: 'La CPU busca cada instrucción y el PC avanza de cuatro en cuatro hasta HLT.' },
+      { t: 'El directorio', v: 'LCA trae un catálogo de nueve programas de ejemplo.' },
+      { t: 'Las operaciones CRUD', v: 'El gestor permite crear, leer, actualizar y borrar programas.' },
+      { t: 'El viaje de un programa', v: 'Texto, ensamblador, cargador y CPU. Ahora lo hacemos en el simulador.' }
+    ],
+    practica: [
+      { t: 'Cambiar a Excel', a: 'Abrir el libro LCA.', v: 'Vamos a escribir y ejecutar programas.' },
+      { t: 'La hoja de programas', a: 'Hoja 6 Programas.', v: 'A la izquierda el directorio, en el centro el editor y a la derecha el código máquina.' },
+      { t: 'Abrir un ejemplo', a: 'Clic en EJEMPLO SUMA (P12), en MIS PROGRAMAS → ENSAMBLAR+CARGAR. Señalar la fila 010h.', v: 'Abrimos un ejemplo del directorio y lo ensamblamos; JNZ es 32, 00, 08, 00.' },
+      { t: 'Crear un programa', a: 'NUEVO. Nombre: SUMA67. Código: MOV AX, #06h / MOV BX, #07h / ADD AX, BX / ST [101h], AX / HLT.', v: 'Creamos uno propio que suma seis más siete y guarda el resultado.' },
+      { t: 'Guardar', a: 'GUARDAR.', v: 'Al guardar, queda en el directorio, dentro del libro.' },
+      { t: 'Un error a propósito', a: 'Cambiar BX por EX en ADD → ENSAMBLAR+CARGAR.', v: 'EX no existe: el ensamblador señala la línea y la columna.' },
+      { t: 'Corregir y ejecutar', a: 'Volver a BX → ENSAMBLAR+CARGAR → EJECUTAR.', v: 'Corregido y ejecutado: AX vale 0Dh, trece.' },
+      { t: 'Editar y leer', a: 'Cambiar #07h por #09h → GUARDAR. Clic en el programa.', v: 'Editamos y guardamos sin duplicar; con un clic lo volvemos a leer.' },
+      { t: 'Borrar', a: 'BORRAR → Sí.', v: 'Borrar pide confirmación. Así completamos el CRUD.' },
+      { t: 'Catálogo', a: 'Clic en ECO TECLADO-LCD (P16). Si se borró algún programa del catálogo, RESTAURAR.', v: 'El directorio trae los nueve programas de ejemplo; RESTAURAR recupera los que se borren.' },
+      { t: 'Cierre', a: 'Diapositiva final.', v: 'De texto a bytes y de bytes a ejecución. Gracias.' }
+    ]
+  },
+  par7: {
+    titulo: 'Par 7 · Kanban y Gitflow',
+    teoria: [
+      { t: 'Kanban y Gitflow', v: 'Hola, somos el equipo LCA. Mostraremos cómo organizamos el trabajo y el código.' },
+      { t: 'Dos personas, un mismo proyecto', v: 'Siendo dos, había que saber quién hace qué y no pisarnos. Kanban ordena las tareas y Gitflow el código.' },
+      { t: 'Visualizar el trabajo', v: 'En Kanban cada tarea es una tarjeta con responsable, y las columnas son Backlog, In Progress y Done.' },
+      { t: 'Flujo continuo', v: 'No hay bloques de tiempo: al liberar espacio se toma la siguiente tarjeta.' },
+      { t: 'Límite de trabajo en curso (WIP)', v: 'El límite WIP fija el máximo de tareas en progreso: primero se termina, después se empieza.' },
+      { t: 'Lead time y cycle time', v: 'El lead time va del pedido a la entrega; el cycle time, del inicio al fin.' },
+      { t: 'Tres niveles de ramas', v: 'Gitflow usa main para versiones estables, develop para integrar y una rama feature por tarea.' },
+      { t: 'Cada uno en su rama', v: 'Cada rama lleva el nombre de la persona y de la tarea.' },
+      { t: 'Commits semánticos', v: 'Los commits usan prefijos: feat, test, docs y fix.' },
+      { t: 'Pull Request y code review', v: 'Al terminar se abre un Pull Request y el compañero lo revisa.' },
+      { t: 'Merge a develop', v: 'Aprobado, se integra con un merge commit que conserva la autoría.' },
+      { t: 'Versión 1.0 en main', v: 'Con todo verificado, develop pasa a main: la versión 1.0.' },
+      { t: 'Una tarjeta, una rama, un PR', v: 'El ciclo es una tarjeta, una rama y un Pull Request.' },
+      { t: 'Orden en el trabajo y en el código', v: 'Ahora lo vemos en el simulador y en nuestro repositorio.' }
+    ],
+    practica: [
+      { t: 'Preparación', a: 'Tener abiertos el libro LCA, el tablero, un PR cerrado y la terminal.', v: 'Veamos Kanban y Gitflow en acción.' },
+      { t: 'El tablero en el simulador', a: 'Hoja 7 Kanban y Git → REINICIAR TABLERO. Señalar las tres columnas y las ocho tarjetas.', v: 'Cada tarjeta es un video del proyecto y todas empiezan en Backlog. El límite WIP es de tres.' },
+      { t: 'El límite WIP', a: 'Clic en tres tarjetas de Backlog y luego en una cuarta. Señalar el aviso LIMITE WIP.', v: 'Pasamos tres tarjetas a In Progress. Si empezamos una cuarta, el tablero lo impide.' },
+      { t: 'Flujo continuo', a: 'Clic en una tarjeta de In Progress (pasa a Done) y de nuevo en la cuarta de Backlog.', v: 'Al terminar una, entra la siguiente.' },
+      { t: 'Gitflow paso a paso', a: 'REINICIAR GIT y SIGUIENTE COMMIT ocho veces.', v: 'A la derecha avanza Gitflow: develop, commits en feature, Pull Request, merge y versión 1.0 en main.' },
+      { t: 'El tablero real', a: 'GitHub Projects del equipo. Abrir una tarea.', v: 'Este es nuestro tablero real, con responsable y criterios en cada tarea.' },
+      { t: 'Un Pull Request', a: 'Abrir el PR cerrado: Commits y Files changed.', v: 'En este Pull Request se ven la rama, los commits, los cambios y el merge.' },
+      { t: 'Ramas e historial', a: 'git branch -a · git log --graph --oneline --all -25 · git shortlog -sn --all', v: 'En la terminal vemos las ramas, el árbol de merges y los commits de cada uno.' },
+      { t: 'Cierre', a: 'Diapositiva del flujo en 3D.', v: 'El tablero muestra el trabajo y Git guarda la historia. Gracias.' }
+    ]
+  }
+};
+
+/* Teleprompter: G abre (o trae al frente) una ventana con el guion de la diapositiva actual. */
+(function () {
+  const m = location.pathname.match(/par(\d)(-dron)?\.html$/i);
+  if (!m) return;
+  const g = window.GUIONES['par' + m[1]];
+  if (!g) return;
+  const mode = m[2] ? 'teoria' : 'practica';
+  let idx = 0, win = null;
+  const css = `body{font-family:'Segoe UI',sans-serif;background:#0b1120;color:#e2e8f0;margin:0;padding:22px 30px}
+    .k{color:#94a3b8;font-size:15px;letter-spacing:.04em}h2{color:#7dd3fc;margin:8px 0 6px}h3{color:#7dd3fc;margin:22px 0 4px}
+    .v{font-size:27px;line-height:1.5}.a{color:#facc15;font-size:16px;margin:2px 0}.n{color:#64748b;margin-top:18px}
+    .p .v{font-size:21px}`;
+  function body() {
+    if (mode === 'teoria') {
+      const c = g.teoria[idx] || { t: '', v: '' }, nx = g.teoria[idx + 1];
+      return `<div class="k">${g.titulo} · TEORÍA · ${idx + 1}/${g.teoria.length}</div><h2>${c.t}</h2>
+        <p class="v">${c.v}</p><p class="n">Sigue: ${nx ? nx.t : 'fin del video'}</p>`;
+    }
+    return `<div class="p"><div class="k">${g.titulo} · PRÁCTICA EN EXCEL (amarillo = en pantalla)</div>` +
+      g.practica.map((e, i) => `<h3>${i + 1}. ${e.t}</h3><p class="a">▶ ${e.a}</p><p class="v">${e.v}</p>`).join('') + '</div>';
+  }
+  let box = null;   /* plan B dentro de la página si el navegador bloquea la ventana */
+  function render() {
+    if (win && !win.closed) win.document.body.innerHTML = body();
+    if (box) box.innerHTML = body() + '<p class="n">G cierra · permite ventanas emergentes para verlo aparte</p>';
+  }
+  function inPage() {
+    if (box) { box.remove(); box = null; return; }
+    box = document.createElement('div');
+    box.style.cssText = 'position:fixed;left:2%;right:2%;bottom:2%;max-height:42%;overflow:auto;z-index:99999;' +
+      'background:rgba(11,17,32,.94);border:2px solid #facc15;border-radius:12px;padding:14px 24px;color:#e2e8f0;font-family:Segoe UI,sans-serif';
+    const st = document.createElement('style'); st.textContent = css.replace(/body\{[^}]*\}/, '').replace(/(^|\})\s*([.\w])/g, '$1 #guion-box $2');
+    box.id = 'guion-box'; document.head.append(st); document.body.append(box); render();
+  }
+  function open() {
+    if (box) { inPage(); return; }
+    if (win && !win.closed) { win.focus(); return; }
+    win = window.open('', 'guion-' + m[1], 'width=780,height=600');
+    if (!win) { inPage(); return; }
+    win.document.title = 'Guion voz en off';
+    const st = win.document.createElement('style'); st.textContent = css; win.document.head.append(st);
+    win.document.addEventListener('keydown', e => {   /* las flechas del teleprompter mueven la diapositiva */
+      if (['ArrowRight', 'ArrowLeft', ' ', 'PageDown', 'PageUp', 'Home'].includes(e.key)) {
+        e.preventDefault(); document.dispatchEvent(new KeyboardEvent('keydown', { key: e.key }));
+      }
+    });
+    render();
+  }
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName || '')) return;
+    if (e.key.toLowerCase() === 'g') open();
+  });
+  window.Guion = { ir(n) { idx = n; render(); } };
+})();

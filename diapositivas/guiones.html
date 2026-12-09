@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><title>Guiones de voz en off · LCA</title>
+<style>
+  body{font-family:'Segoe UI',sans-serif;background:#0b1120;color:#e2e8f0;max-width:980px;margin:0 auto;padding:30px}
+  h1{color:#7dd3fc;margin-bottom:4px}h2{color:#facc15;margin-top:46px;border-bottom:2px solid #334155;padding-bottom:6px}
+  h3{color:#7dd3fc;margin:26px 0 6px}nav a{color:#7dd3fc;margin-right:16px}
+  table{width:100%;border-collapse:collapse}td{vertical-align:top;padding:8px 10px;border-bottom:1px solid #1e293b}
+  td.n{color:#64748b;width:28px}td.t{color:#7dd3fc;width:200px;font-weight:600}td.a{color:#facc15;width:260px;font-size:14px}
+  td.v{font-size:17px;line-height:1.5}.tip{color:#94a3b8}
+  @media print{body{background:#fff;color:#000}h1,h3,td.t{color:#0369a1}h2{color:#000;page-break-before:always}td.a{color:#92400e}nav,.tip{display:none}}
+</style>
+</head>
+<body>
+  <h1>Guiones de voz en off</h1>
+  <p class="tip">Equipo LCA · SIS-131. 4 guiones, uno por video. Teoría: un texto por capítulo de la diapositiva 3D. Práctica: lo que se hace en Excel (amarillo) y lo que se dice.
+    En cualquier diapositiva, la tecla <b>G</b> abre este guion como teleprompter que sigue al capítulo. <a href="index.html" style="color:#7dd3fc">Volver al menú</a> · Ctrl+P para imprimir.</p>
+  <nav id="nav"></nav>
+  <div id="out"></div>
+<script src="guiones.js"></script>
+<script>
+  const out = document.getElementById('out'), nav = document.getElementById('nav');
+  const words = s => s.split(/\s+/).length;
+  const mmss = m => `${Math.floor(m)}:${String(Math.round(m * 60) % 60).padStart(2, '0')}`;
+  for (const [id, g] of Object.entries(GUIONES)) {
+    const tw = g.teoria.reduce((n, c) => n + words(c.v), 0), pw = g.practica.reduce((n, c) => n + words(c.v), 0);
+    nav.insertAdjacentHTML('beforeend', `<a href="#${id}">${g.titulo.split(' · ')[0]}</a>`);
+    out.insertAdjacentHTML('beforeend', `<h2 id="${id}">${g.titulo}</h2>
+      <p class="tip">Un solo video · voz ~${mmss((tw + pw) / 140)} min · máximo 5 min con los clics.</p>
+      <h3>Parte 1 · Teoría (${id}-dron.html) · ~${mmss(tw / 140)}</h3>
+      <table>${g.teoria.map((c, i) => `<tr><td class="n">${i + 1}</td><td class="t">${c.t}</td><td class="v">${c.v}</td></tr>`).join('')}</table>
+      <h3>Parte 2 · Práctica (Excel LCA) · ~${mmss(pw / 140)} de voz</h3>
+      <table>${g.practica.map((c, i) => `<tr><td class="n">${i + 1}</td><td class="t">${c.t}</td><td class="a">${c.a}</td><td class="v">${c.v}</td></tr>`).join('')}</table>`);
+  }
+</script>
+</body>
+</html>
