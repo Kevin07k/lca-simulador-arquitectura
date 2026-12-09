@@ -147,6 +147,7 @@ Deck.start({
     cover({ kicker: 'Par 5 · Video práctico', title: 'Del teclado a la pantalla', sub: 'Programa ECO en el simulador LCA', notes: 'Explica que verás una tecla viajar hasta el LCD.' }),
     Deck.botones('par5', 'barra'),
     Deck.botones('par5', 'vista'),
+    Deck.guion('par5'),
     { title: 'El programa ECO', notes: 'Explica el bucle antes de cambiar a Excel.',
       html: `<div class="panel"><pre>${ECO.map(l => `<span>${l}</span>`).join('')}</pre></div>`,
       init(host) {

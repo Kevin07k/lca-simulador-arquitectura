@@ -141,6 +141,7 @@ Deck.start({
     cover({ kicker: 'Par 6 · Video práctico', title: 'Editor y directorio de programas en acción', sub: 'Escribir, corregir, ensamblar y ejecutar en LCA', notes: 'Todo se hace en la hoja 6 Programas: crear, guardar, editar y borrar quedan guardados en el libro. Pulsa G para el guion de voz.' }),
     Deck.botones('par6', 'barra'),
     Deck.botones('par6', 'vista'),
+    Deck.guion('par6'),
     { title: 'Programa nuevo para escribir', notes: 'Escríbelo en el editor de la hoja 6. Resultado: AX = 6+7 = 0Dh, guardado en [101h].',
       html: `<div class="row"><div class="col"><div class="panel"><h3>Suma de dos números</h3><pre><span>MOV AX, #06h</span><span>MOV BX, #07h</span><span>ADD AX, BX      ; AX = 0Dh</span><span>ST [101h], AX</span><span>HLT</span></pre></div></div>
         <div class="col"><div class="panel"><h3>Edición en vivo</h3><p>Cambiar <code>ADD AX, BX</code> por <code>SUB BX, AX</code> y la línea de guardado por <code>ST [101h], BX</code> → resultado <b>01h</b>.</p></div>

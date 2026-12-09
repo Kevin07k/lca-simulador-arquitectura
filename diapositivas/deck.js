@@ -368,5 +368,34 @@
     };
   }
 
-  window.Deck = { start, scene, cover, flips, botones, el, $, $$, hex };
+  /* El guion de voz del video práctico (guiones.js): cada flecha (→) muestra qué hacer y qué decir en ese paso. */
+  function guion(par) {
+    const G = (window.GUIONES || {})[par], list = G && G.practica;
+    if (!list) return { title: 'Guion', html: '<div class="panel"><p class="big">Falta guiones.js</p></div>', notes: '' };
+    return {
+      title: 'Qué decir en cada paso',
+      notes: list.map((x, i) => `${i + 1}. ${x.t}: ${x.v}`).join('<br>'),
+      init(host) {
+        host.innerHTML = `<div class="shotrow"><ol class="shotlist" style="width:520px;flex:none">${list.map((x, i) =>
+          `<li><span>${i + 1}</span>${x.t}</li>`).join('')}</ol><div class="shotside"><div class="panel shotcard" style="min-height:420px"></div></div></div>`;
+        const items = $$('.shotlist li', host), card = $('.shotcard', host);
+        let i = -1;
+        const draw = () => {
+          items.forEach((p, k) => p.classList.toggle('act', k === i));
+          const x = list[i];
+          card.innerHTML = x
+            ? `<h3>${i + 1}. ${x.t}</h3><p><b class="lbl">Qué hacer en Excel</b> ${x.a}</p><p class="say2"><b class="lbl">Qué decir</b> “${x.v}”</p>`
+            : `<p class="big">${list.length} pasos. Pulsa <b>→</b> para ver qué hacer y qué decir en cada uno.</p>`;
+        };
+        draw();
+        return {
+          enter() { i = -1; draw(); },
+          next() { if (i >= list.length - 1) return false; i++; draw(); return true; },
+          prev() { if (i < 0) return false; i--; draw(); return true; }
+        };
+      }
+    };
+  }
+
+  window.Deck = { start, scene, cover, flips, botones, guion, el, $, $$, hex };
 })();
