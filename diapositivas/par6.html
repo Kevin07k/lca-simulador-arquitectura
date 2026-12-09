@@ -4,6 +4,7 @@
 <body>
 <script src="deck.js"></script>
 <script src="guiones.js"></script>
+<script src="botones.js"></script>
 <script>
 (function () {
 const { cover, flips, hex, $, $$, el } = Deck;
@@ -138,17 +139,23 @@ Deck.start({
   ],
   practica: [
     cover({ kicker: 'Par 6 · Video práctico', title: 'Editor y directorio de programas en acción', sub: 'Escribir, corregir, ensamblar y ejecutar en LCA', notes: 'Todo se hace en la hoja 6 Programas: crear, guardar, editar y borrar quedan guardados en el libro. Pulsa G para el guion de voz.' }),
+    Deck.botones('par6', 'barra'),
+    Deck.botones('par6', 'vista'),
+    Deck.guion('par6'),
     { title: 'Programa nuevo para escribir', notes: 'Escríbelo en el editor de la hoja 6. Resultado: AX = 6+7 = 0Dh, guardado en [101h].',
       html: `<div class="row"><div class="col"><div class="panel"><h3>Suma de dos números</h3><pre><span>MOV AX, #06h</span><span>MOV BX, #07h</span><span>ADD AX, BX      ; AX = 0Dh</span><span>ST [101h], AX</span><span>HLT</span></pre></div></div>
         <div class="col"><div class="panel"><h3>Edición en vivo</h3><p>Cambiar <code>ADD AX, BX</code> por <code>SUB BX, AX</code> y la línea de guardado por <code>ST [101h], BX</code> → resultado <b>01h</b>.</p></div>
         <div class="panel"><h3>Error a propósito</h3><p>Escribir <code>ADD AX, EX</code> → el editor marca la línea en rojo: <b>Registro inválido</b>, con línea y columna.</p></div></div></div>` },
     { title: 'Guion en Excel', notes: 'Hoja 6 Programas. DETALLE baja al editor P11 original.',
-      html: `<div class="col"><div class="panel" data-step="1"><p class="big">1. Hoja <b>6 Programas</b> → clic en <b>EJEMPLO SUMA (P12)</b> → <b>ENSAMBLAR+CARGAR</b>, luego <b>NUEVO</b></p></div>
+      html: `<div class="col lista"><div class="panel" data-step="1"><p class="big">1. Hoja <b>6 Programas</b> → clic en <b>EJEMPLO SUMA (P12)</b> → <b>ENSAMBLAR+CARGAR</b>, luego <b>NUEVO</b></p></div>
         <div class="panel" data-step="2"><p class="big">2. Escribir el programa → <b>GUARDAR</b> → <b>ENSAMBLAR+CARGAR</b>: dirección, bytes e instrucción</p></div>
         <div class="panel" data-step="3"><p class="big">3. Provocar el error y corregirlo</p></div>
-        <div class="panel" data-step="4"><p class="big">4. <b>PASO</b> y <b>EJECUTAR</b> hasta HLT: AX = 0Dh</p></div>
-        <div class="panel" data-step="5"><p class="big">5. Editar → <b>GUARDAR</b> (se actualiza) → <b>BORRAR</b> con confirmación</p></div>
-        <div class="panel" data-step="6"><p class="big">6. El directorio trae los <b>9 programas</b> de ejemplo; <b>RESTAURAR</b> recupera los borrados</p></div></div>` },
+        <div class="panel" data-step="4"><p class="big">4. <b>PASO</b> (1.ª vez) en <code>MOV AX, #06h</code>: AX = 06h</p></div>
+        <div class="panel" data-step="5"><p class="big">5. <b>PASO</b> (2.ª vez) en <code>MOV BX, #07h</code>: BX = 07h</p></div>
+        <div class="panel" data-step="6"><p class="big">6. <b>PASO</b> (3.ª vez) en <code>ADD AX, BX</code>: AX = 0Dh</p></div>
+        <div class="panel" data-step="7"><p class="big">7. <b>EJECUTAR</b> hasta HLT: AX = 0Dh</p></div>
+        <div class="panel" data-step="8"><p class="big">8. Editar → <b>GUARDAR</b> (se actualiza) → <b>BORRAR</b> con confirmación</p></div>
+        <div class="panel" data-step="9"><p class="big">9. El directorio trae los <b>9 programas</b> de ejemplo; <b>RESTAURAR</b> recupera los borrados</p></div></div>` },
     { title: 'Comprobar los bytes', init: initEncoder, notes: 'Compara con el listado del editor en Excel.' },
     { title: 'Lo demostrado', notes: 'Cierre.',
       html: `<div class="col"><div class="panel" data-step="1"><p class="big">Un programa escrito como texto se <b>ensambló</b> a bytes.</p></div>
