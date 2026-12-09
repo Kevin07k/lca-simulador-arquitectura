@@ -14,7 +14,7 @@
 </head>
 <body>
   <h1>Guiones de voz en off</h1>
-  <p class="tip">Equipo LCA · SIS-131. 4 guiones, uno por video. Teoría: un texto por capítulo de la diapositiva 3D. Práctica: lo que se hace en Excel (amarillo) y lo que se dice.
+  <p class="tip">Equipo LCA · SIS-131. 4 pares, 8 videos: la teoría y la práctica de cada par son dos videos distintos. Teoría: un texto por capítulo de la diapositiva 3D. Práctica: lo que se hace en Excel (amarillo) y lo que se dice.
     En cualquier diapositiva, la tecla <b>G</b> abre este guion como teleprompter que sigue al capítulo. <a href="index.html" style="color:#7dd3fc">Volver al menú</a> · Ctrl+P para imprimir.</p>
   <nav id="nav"></nav>
   <div id="out"></div>
@@ -27,10 +27,9 @@
     const tw = g.teoria.reduce((n, c) => n + words(c.v), 0), pw = g.practica.reduce((n, c) => n + words(c.v), 0);
     nav.insertAdjacentHTML('beforeend', `<a href="#${id}">${g.titulo.split(' · ')[0]}</a>`);
     out.insertAdjacentHTML('beforeend', `<h2 id="${id}">${g.titulo}</h2>
-      <p class="tip">Un solo video · voz ~${mmss((tw + pw) / 140)} min · máximo 5 min con los clics.</p>
-      <h3>Parte 1 · Teoría (${id}-dron.html) · ~${mmss(tw / 140)}</h3>
+      <h3>Video 1 · Teoría (${id}-dron.html) · voz ~${mmss(tw / 140)} min · máximo 5 min</h3>
       <table>${g.teoria.map((c, i) => `<tr><td class="n">${i + 1}</td><td class="t">${c.t}</td><td class="v">${c.v}</td></tr>`).join('')}</table>
-      <h3>Parte 2 · Práctica (Excel LCA) · ~${mmss(pw / 140)} de voz</h3>
+      <h3>Video 2 · Práctica (Excel LCA) · voz ~${mmss(pw / 140)} min · máximo 5 min con los clics</h3>
       <table>${g.practica.map((c, i) => `<tr><td class="n">${i + 1}</td><td class="t">${c.t}</td><td class="a">${c.a}</td><td class="v">${c.v}</td></tr>`).join('')}</table>`);
   }
 </script>

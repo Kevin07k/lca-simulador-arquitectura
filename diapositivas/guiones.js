@@ -1,5 +1,5 @@
 /* Guiones de voz en off (equipo LCA, SIS-131).
-   Un guion por video: 4 videos (pares 1, 5, 6 y 7), cada uno de 5 minutos como máximo.
+   Dos videos por par (teoría y práctica, grabados por separado): 8 videos en total para los pares 1, 5, 6 y 7, cada uno de 5 minutos como máximo.
    teoria (parte 1): un texto por capítulo de la diapositiva 3D (parN-dron.html), en el mismo orden.
    practica (parte 2): escenas en el libro Excel LCA (a = lo que se hace en pantalla, v = lo que se dice).
    Tecla G en cualquier diapositiva: abre el teleprompter en otra ventana; sigue al capítulo actual
@@ -24,10 +24,10 @@ window.GUIONES = {
       { t: 'EXECUTE', v: 'En EXECUTE, la ALU opera o se decide un salto.' },
       { t: 'STORE', v: 'En STORE se guarda el resultado. Con ADD AX, CX, cinco queda en AX y el PC pasa a 00Ch.' },
       { t: 'Cuello de botella', v: 'Compartir un solo camino a la memoria es el cuello de botella de Von Neumann; por eso existen las cachés.' },
-      { t: 'Todo el recorrido', v: 'Buscar, decodificar, ejecutar y guardar. Ahora lo vemos en nuestro simulador.' }
+      { t: 'Todo el recorrido', v: 'Buscar, decodificar, ejecutar y guardar. En el siguiente video lo vemos en nuestro simulador.' }
     ],
     practica: [
-      { t: 'Cambiar a Excel', a: 'Abrir el libro LCA (ya con contenido habilitado).', v: 'Este es el simulador LCA, hecho en Excel con VBA.' },
+      { t: 'Cambiar a Excel', a: 'Abrir el libro LCA (ya con contenido habilitado).', v: 'Hola, somos el equipo LCA. En este video práctico usamos nuestro simulador, hecho en Excel con VBA.' },
       { t: 'La hoja del procesador', a: 'Hoja 1 Procesador. Señalar los bloques.', v: 'En la hoja uno vemos la unidad de control, los registros en bits, la ALU, las banderas y la memoria.' },
       { t: 'Cargar el ejemplo', a: 'CARGAR EJEMPLO.', v: 'Cargamos un programa que suma de cinco a uno. El PC está en 000h.' },
       { t: 'Los primeros pasos', a: 'PASO dos veces.', v: 'Dos pasos: AX queda en cero y CX en cinco, el contador.' },
@@ -53,10 +53,10 @@ window.GUIONES = {
       { t: 'OUT AX', v: 'OUT AX pone AX en el bus, lo guarda en la celda del cursor y avanza el cursor.' },
       { t: 'LCD 8x1', v: 'La pantalla tiene ocho caracteres; el noveno vuelve al inicio y pisa el primero.' },
       { t: 'El programa ECO', v: 'El programa ECO repite: leer con IN, mostrar con OUT, y termina al recibir un punto.' },
-      { t: 'Entrada y salida en cuatro ideas', v: 'Dispositivos como memoria, cola FIFO, espera sin error y video en RAM. Ahora lo vemos en el simulador.' }
+      { t: 'Entrada y salida en cuatro ideas', v: 'Dispositivos como memoria, cola FIFO, espera sin error y video en RAM. En el siguiente video lo vemos en el simulador.' }
     ],
     practica: [
-      { t: 'Cambiar a Excel', a: 'Abrir el libro LCA.', v: 'Veremos el programa ECO en nuestro simulador.' },
+      { t: 'Cambiar a Excel', a: 'Abrir el libro LCA.', v: 'Hola, somos el equipo LCA. En este video práctico veremos el programa ECO en nuestro simulador.' },
       { t: 'La hoja de teclado y LCD', a: 'Hoja 5 Teclado y LCD. Señalar cola y pantalla.', v: 'Arriba está la cola circular con head y tail; abajo, el teclado y la LCD.' },
       { t: 'Cargar el programa', a: 'CARGAR ECO.', v: 'Cargar ECO pone el programa en memoria.' },
       { t: 'La CPU espera', a: 'EJECUTAR con la cola vacía.', v: 'Con la cola vacía la máquina queda esperando; el PC se queda en IN.' },
@@ -84,10 +84,10 @@ window.GUIONES = {
       { t: 'La CPU lee los bytes', v: 'La CPU busca cada instrucción y el PC avanza de cuatro en cuatro hasta HLT.' },
       { t: 'El directorio', v: 'LCA trae un catálogo de nueve programas de ejemplo.' },
       { t: 'Las operaciones CRUD', v: 'El gestor permite crear, leer, actualizar y borrar programas.' },
-      { t: 'El viaje de un programa', v: 'Texto, ensamblador, cargador y CPU. Ahora lo hacemos en el simulador.' }
+      { t: 'El viaje de un programa', v: 'Texto, ensamblador, cargador y CPU. En el siguiente video lo hacemos en el simulador.' }
     ],
     practica: [
-      { t: 'Cambiar a Excel', a: 'Abrir el libro LCA.', v: 'Vamos a escribir y ejecutar programas.' },
+      { t: 'Cambiar a Excel', a: 'Abrir el libro LCA.', v: 'Hola, somos el equipo LCA. En este video práctico escribimos y ejecutamos programas.' },
       { t: 'La hoja de programas', a: 'Hoja 6 Programas.', v: 'A la izquierda el directorio, en el centro el editor y a la derecha el código máquina.' },
       { t: 'Abrir un ejemplo', a: 'Clic en EJEMPLO SUMA (P12), en MIS PROGRAMAS → ENSAMBLAR+CARGAR. Señalar la fila 010h.', v: 'Abrimos un ejemplo del directorio y lo ensamblamos; JNZ es 32, 00, 08, 00.' },
       { t: 'Crear un programa', a: 'NUEVO. Nombre: SUMA67. Código: MOV AX, #06h / MOV BX, #07h / ADD AX, BX / ST [101h], AX / HLT.', v: 'Creamos uno propio que suma seis más siete y guarda el resultado.' },
@@ -116,10 +116,10 @@ window.GUIONES = {
       { t: 'Merge a develop', v: 'Aprobado, se integra con un merge commit que conserva la autoría.' },
       { t: 'Versión 1.0 en main', v: 'Con todo verificado, develop pasa a main: la versión 1.0.' },
       { t: 'Una tarjeta, una rama, un PR', v: 'El ciclo es una tarjeta, una rama y un Pull Request.' },
-      { t: 'Orden en el trabajo y en el código', v: 'Ahora lo vemos en el simulador y en nuestro repositorio.' }
+      { t: 'Orden en el trabajo y en el código', v: 'En el siguiente video lo vemos en el simulador y en nuestro repositorio.' }
     ],
     practica: [
-      { t: 'Preparación', a: 'Tener abiertos el libro LCA, el tablero, un PR cerrado y la terminal.', v: 'Veamos Kanban y Gitflow en acción.' },
+      { t: 'Preparación', a: 'Tener abiertos el libro LCA, el tablero, un PR cerrado y la terminal.', v: 'Hola, somos el equipo LCA. En este video práctico vemos Kanban y Gitflow en acción.' },
       { t: 'El tablero en el simulador', a: 'Hoja 7 Kanban y Git → REINICIAR TABLERO. Señalar las tres columnas y las ocho tarjetas.', v: 'Cada tarjeta es un video del proyecto y todas empiezan en Backlog. El límite WIP es de tres.' },
       { t: 'El límite WIP', a: 'Clic en tres tarjetas de Backlog y luego en una cuarta. Señalar el aviso LIMITE WIP.', v: 'Pasamos tres tarjetas a In Progress. Si empezamos una cuarta, el tablero lo impide.' },
       { t: 'Flujo continuo', a: 'Clic en una tarjeta de In Progress (pasa a Done) y de nuevo en la cuarta de Backlog.', v: 'Al terminar una, entra la siguiente.' },
