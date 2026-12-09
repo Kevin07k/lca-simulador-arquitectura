@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><title>Par 7</title><link rel="stylesheet" href="deck.css"></head>
+<body>
+<script src="deck.js"></script>
+<script src="botones.js"></script>
+<script>
+(function () {
+const { cover, flips, $, $$, el } = Deck;
+
+/* Tablero Kanban 3D con limite WIP */
+function initKanban(host) {
+  const COLS = ['Backlog', 'In Progress', 'Done'], LIMIT = 2;
+  const CARDS = ['P09 Cachés L1 y L2', 'P11 Ensamblador', 'P13 Teclado', 'P14 LCD', 'P18 Controles'];
+  host.innerHTML = `<div style="perspective:1700px"><div id="board" style="display:flex;gap:26px;transform:rotateX(13deg);transform-style:preserve-3d"></div></div>
+    <div class="panel" style="margin-top:24px"><p class="big" id="msg"></p></div>
+    <p style="margin-top:8px">Arrastra una tarjeta o haz clic para avanzarla.</p>`;
+  const cols = COLS.map(n => {
+    const c = el('div', 'panel', `<h3>${n} <span class="tag"></span></h3><div style="display:flex;flex-direction:column;gap:10px;min-height:330px;transform-style:preserve-3d"></div>`);
+    c.style.flex = '1'; c.style.transformStyle = 'preserve-3d';
+    $('#board', host).append(c); return c;
+  });
+  let state, drag = null;
+  const msg = t => { $('#msg', host).innerHTML = t; };
+  function move(i, to) {
+    if (to === state[i] || to < 0 || to > 2) return;
+    if (to === 1 && state.filter(s => s === 1).length >= LIMIT) {
+      msg(`<b style="color:#ff6b7d">Límite WIP = ${LIMIT}:</b> termina una tarea antes de empezar otra.`);
+      cols[1].animate([{ transform: 'translateX(-14px)' }, { transform: 'translateX(14px)' }, { transform: 'none' }], { duration: 260, iterations: 2 });
+      return;
+    }
+    state[i] = to; msg(`<b>${CARDS[i]}</b> → ${COLS[to]}`); draw(i);
+  }
+  function draw(flash) {
+    cols.forEach((c, k) => {
+      const list = c.lastElementChild; list.innerHTML = '';
+      state.forEach((s, i) => {
+        if (s !== k) return;
+        const card = el('div', 'btn', CARDS[i]); card.draggable = true;
+        card.style.cssText = `padding:15px;transform:translateZ(24px);border-left:6px solid ${['#a98bff', '#ffc247', '#3ee39a'][k]};box-shadow:0 12px 18px #0008;font-size:21px`;
+        card.onclick = () => move(i, state[i] + 1);
+        card.ondragstart = () => { drag = i; };
+        list.append(card);
+        if (i === flash) card.animate([{ transform: 'translateZ(260px) rotateY(90deg)' }, { transform: 'translateZ(24px)' }], { duration: 550, easing: 'ease-out' });
+      });
+      $('.tag', c).textContent = k === 1 ? `${state.filter(s => s === 1).length} / WIP ${LIMIT}` : state.filter(s => s === k).length;
+    });
+  }
+  cols.forEach((c, k) => { c.ondragover = e => e.preventDefault(); c.ondrop = e => { e.preventDefault(); if (drag != null) move(drag, k); drag = null; }; });
+  function reset() { state = CARDS.map(() => 0); draw(); msg('Flujo continuo: las tarjetas avanzan de izquierda a derecha.'); }
+  reset();
+  return { enter: reset };
+}
+
+/* Ley de Little */
+function initLittle(host) {
+  host.innerHTML = `<div class="row"><div class="col">
+      <div class="panel"><h3>Trabajo en curso (WIP): <span id="w"></span> tareas</h3><input type="range" id="wip" min="1" max="12" value="6" style="width:100%"></div>
+      <div class="panel"><h3>Rendimiento: <span id="t"></span> tareas terminadas por semana</h3><input type="range" id="th" min="1" max="6" value="2" style="width:100%"></div>
+      <div class="panel" style="text-align:center"><p class="big">Lead time ≈ WIP ÷ rendimiento</p><h1 id="lt" style="color:#35d6ff"></h1></div>
+      <div class="panel"><p>Valores de ejemplo para explicar la Ley de Little, no mediciones del equipo.</p></div></div>
+    <div class="col"><div class="panel" style="flex:1"><h3>Definiciones</h3><ul>
+      <li><b>Lead time:</b> desde que se pide una tarea hasta que se entrega.</li><li><b>Cycle time:</b> desde que se empieza hasta que se termina.</li>
+      <li><b>WIP:</b> tareas empezadas y sin terminar.</li><li><b>Flujo continuo:</b> se toma una tarea nueva cuando se libera espacio, sin esperar a un sprint.</li></ul></div></div></div>`;
+  const draw = () => {
+    const w = +$('#wip', host).value, t = +$('#th', host).value;
+    $('#w', host).textContent = w; $('#t', host).textContent = t;
+    $('#lt', host).textContent = (w / t).toFixed(1) + ' semanas';
+  };
+  $$('input', host).forEach(i => i.oninput = draw);
+  draw();
+}
+
+/* Grafo de ramas en 3D */
+function commit(id, x, lane, label, c) { return { id, x, y: lane, w: 120, h: 70, d: 36, t: label, s: '', c, fs: 18 }; }
+const sceneGit = {
+  h: 480, ry: -8,
+  intro: 'Tres niveles de ramas: <b>main</b> (estable), <b>develop</b> (integración) y <b>feature</b> (una por tarea).',
+  labels: [{ t: 'main', x: 0, y: 40, c: '#3ee39a' }, { t: 'develop', x: 0, y: 190, c: '#35d6ff' }, { t: 'feature/…', x: 0, y: 340, c: '#a98bff' }],
+  nodes: [
+    commit('m0', 90, 55, 'v0', '#3ee39a'), commit('d0', 220, 205, 'base', '#35d6ff'),
+    commit('f1', 370, 355, 'feat:', '#a98bff'), commit('f2', 530, 355, 'test:', '#a98bff'), commit('f3', 690, 355, 'docs:', '#a98bff'),
+    commit('pr', 840, 205, 'merge PR', '#35d6ff'), commit('m1', 1040, 55, 'v1.0', '#3ee39a')
+  ],
+  wires: [['m0', 'd0', '#35d6ff'], ['d0', 'f1', '#a98bff'], ['f1', 'f2', '#a98bff'], ['f2', 'f3', '#a98bff'], ['f3', 'pr', '#a98bff'], ['d0', 'pr', '#35d6ff'], ['pr', 'm1', '#3ee39a'], ['m0', 'm1', '#3ee39a']],
+  steps: [
+    { on: ['m0'], say: '<b>main</b> solo contiene entregas estables.' },
+    { on: ['d0'], path: ['m0', 'd0'], pk: 'branch', wires: ['m0-d0'], say: 'De ahí sale <b>develop</b>, donde se integran las tareas revisadas.' },
+    { on: ['f1'], path: ['d0', 'f1'], pk: 'checkout -b', wires: ['d0-f1'], say: 'Cada tarea nace de develop: <em>feature/kevin/p09-cache-l1-l2</em>.' },
+    { on: ['f1', 'f2', 'f3'], path: ['f1', 'f2', 'f3'], pk: 'commit', wires: ['f1-f2', 'f2-f3'], say: '<b>Commits semánticos:</b> pequeños y con prefijo que dice qué tipo de cambio es.' },
+    { on: ['f3', 'pr'], path: ['f3', 'pr'], pk: 'Pull Request', wires: ['f3-pr', 'd0-pr'], say: '<b>Pull Request</b> hacia develop. El compañero hace <b>code review</b> antes de integrar con merge commit.' },
+    { on: ['pr', 'm1'], path: ['pr', 'm1'], pk: 'release', wires: ['pr-m1', 'm0-m1'], say: 'Cuando todo está verificado, develop se integra en <b>main</b>: versión 1.0.' }
+  ]
+};
+
+const term = lines => ({
+  html: `<div class="panel"><pre>${lines.map(l => `<span data-step="${l[0]}">${l[1]}</span>`).join('')}</pre></div>`
+});
+
+Deck.start({
+  par: 7,
+  teoria: [
+    cover({ kicker: 'Par 7 · Video teórico', title: 'Metodologías ágiles: Kanban y Gitflow', sub: 'Cómo organizamos el trabajo y el código', notes: 'Presenta: Kanban organiza el trabajo, Gitflow organiza el código.' }),
+    { title: 'Principios de Kanban', notes: 'Gira cada tarjeta.',
+      html: flips([
+        { t: '👁', s: 'Visualizar', k: 'Todo el trabajo se ve en un tablero con columnas que representan estados.' },
+        { t: 'WIP', s: 'Limitar el trabajo', c: '#ffc247', k: 'Poner un máximo a lo que está en curso obliga a terminar antes de empezar.' },
+        { t: '⇢', s: 'Gestionar el flujo', c: '#3ee39a', k: 'Medir lead time y cycle time para encontrar dónde se atasca el trabajo.' },
+        { t: '↻', s: 'Mejorar', c: '#a98bff', k: 'Reglas explícitas y cambios pequeños y continuos, basados en lo que se observa.' }]) },
+    { title: 'Tablero Kanban con límite WIP', init: initKanban, notes: 'Mueve dos tarjetas a In Progress e intenta una tercera. El límite de 2 es didáctico.' },
+    { title: 'Lead time y flujo continuo', init: initLittle, notes: 'Sube el WIP y muestra que el lead time crece.' },
+    { title: 'Gitflow: el árbol de ramas', scene: sceneGit, notes: 'Menciona que Gitflow completo también define ramas release y hotfix; el equipo usó main, develop y feature.' },
+    { title: 'Commits semánticos', notes: 'Los ejemplos son commits reales del repositorio.',
+      html: flips([
+        { t: 'feat', s: 'funcionalidad', c: '#3ee39a', k: '<code>feat(demo): programa de memoria y bloque P17…</code>' },
+        { t: 'fix', s: 'corrección', c: '#ff6b7d', k: 'Arregla un error sin añadir funciones nuevas.' },
+        { t: 'docs', s: 'documentación', c: '#ffc247', k: '<code>docs: README en ingles con inicio rapido…</code>' },
+        { t: 'test', s: 'pruebas', c: '#a98bff', k: '<code>test(io): verificar orden FIFO, espera y continuacion…</code>' }]) +
+        `<div class="panel" data-step="1" style="margin-top:34px"><p class="big">Formato: <code>tipo(área): qué cambió (#issue)</code> — el historial se lee solo.</p></div>` },
+    { title: 'Code review y cierre', notes: 'Cierra.',
+      html: `<div class="col"><div class="panel" data-step="1"><p class="big">1. El <b>Pull Request</b> explica el cambio y enlaza la issue.</p></div>
+        <div class="panel" data-step="2"><p class="big">2. El <b>compañero revisa</b> los archivos y los resultados de las pruebas.</p></div>
+        <div class="panel" data-step="3"><p class="big">3. Se integra con <b>merge commit</b> para conservar la autoría.</p></div>
+        <div class="panel" data-step="4"><p class="big">4. Se cierra la issue y la tarjeta pasa a <b>Done</b>.</p></div></div>` }
+  ],
+  practica: [
+    cover({ kicker: 'Par 7 · Video práctico', title: 'Kanban y Gitflow en nuestro repositorio', sub: 'GitHub Projects, ramas, Pull Requests y merge', notes: 'Ten abiertas las pestañas del tablero y del repositorio antes de grabar.' }),
+    Deck.botones('par7', 'barra'),
+    Deck.botones('par7', 'vista'),
+    { title: 'Kanban y Gitflow en el simulador', notes: 'Hoja 7 Kanban y Git del libro. El límite WIP del simulador es 3.',
+      html: `<div class="col lista"><div class="panel" data-step="1"><p class="big">1. Hoja <b>7 Kanban y Git</b> → <b>REINICIAR TABLERO</b>: ocho tarjetas en Backlog</p></div>
+        <div class="panel" data-step="2"><p class="big">2. Clic en tres tarjetas → <b>In Progress</b>; la cuarta muestra <b>LIMITE WIP</b></p></div>
+        <div class="panel" data-step="3"><p class="big">3. Terminar una (<b>Done</b>) y entra la siguiente</p></div></div>` },
+    { title: 'Gitflow: SIGUIENTE COMMIT uno por uno', notes: 'Hoja 7: pulsa SIGUIENTE COMMIT ocho veces y lee el mensaje de cada commit.',
+      html: `<div class="col lista"><div class="panel" data-step="1"><p class="big">1. <b>REINICIAR GIT</b>: el árbol vuelve al inicio</p></div>
+        <div class="panel" data-step="2"><p class="big">2. <b>SIGUIENTE COMMIT</b> (1.ª vez): main: versión estable inicial</p></div>
+        <div class="panel" data-step="3"><p class="big">3. <b>SIGUIENTE COMMIT</b> (2.ª vez): develop: rama de integración</p></div>
+        <div class="panel" data-step="4"><p class="big">4. <b>SIGUIENTE COMMIT</b> (3.ª vez): rama feature: commit <code>feat:</code></p></div>
+        <div class="panel" data-step="5"><p class="big">5. <b>SIGUIENTE COMMIT</b> (4.ª vez): commit <code>test:</code></p></div>
+        <div class="panel" data-step="6"><p class="big">6. <b>SIGUIENTE COMMIT</b> (5.ª vez): commit <code>docs:</code></p></div>
+        <div class="panel" data-step="7"><p class="big">7. <b>SIGUIENTE COMMIT</b> (6.ª vez): Pull Request revisado por el compañero</p></div>
+        <div class="panel" data-step="8"><p class="big">8. <b>SIGUIENTE COMMIT</b> (7.ª vez): merge commit a develop</p></div>
+        <div class="panel" data-step="9"><p class="big">9. <b>SIGUIENTE COMMIT</b> (8.ª vez): develop pasa a main: versión 1.0</p></div></div>` },
+    { title: 'Qué mostrar en GitHub', notes: 'Abre una issue concreta y muestra su criterio de aceptación.',
+      html: `<div class="col"><div class="panel" data-step="1"><p class="big">1. Tablero: <code>github.com/users/Kevin07k/projects/4</code></p></div>
+        <div class="panel" data-step="2"><p class="big">2. Columnas <b>Backlog → In Progress → Done</b></p></div>
+        <div class="panel" data-step="3"><p class="big">3. Abrir una tarea: responsable, criterios de aceptación y PR enlazado</p></div>
+        <div class="panel" data-step="4"><p class="big">4. Reparto: tareas de <b>Kevin</b> y de <b>Javier</b></p></div>
+        <div class="panel" data-step="5"><p class="big">5. Un Pull Request cerrado en <code>Kevin07k/lca-simulador-arquitectura</code></p></div></div>` },
+    Object.assign({ title: 'Terminal: ver ramas e historial', notes: 'Ejecuta los comandos en el repositorio real.' }, term([
+      [1, '# ramas por alumno'], [1, 'git branch -a'], [2, ' '], [2, '# árbol de ramas y merges'], [2, 'git log --graph --oneline --all -25'],
+      [3, ' '], [3, '# commits de cada integrante'], [3, 'git shortlog -sn --all']])),
+    Object.assign({ title: 'Terminal: una rama feature de principio a fin', notes: 'Úsalo con un cambio pequeño y real. Cambia el nombre de la rama y la issue por los tuyos.' }, term([
+      [1, 'git switch develop'], [1, 'git pull'], [2, 'git switch -c feature/kevin/pXX-descripcion'], [3, ' '], [3, '# editar y verificar'],
+      [3, 'powershell -File scripts\\Test-Workbook.ps1'], [4, 'git add docs'], [4, 'git commit -m "docs: descripcion del cambio (#XX)"'],
+      [5, 'git push -u origin feature/kevin/pXX-descripcion'], [6, ' '], [6, '# en GitHub: PR → develop, revisión del compañero, merge commit']])),
+    { title: 'El flujo en 3D', scene: sceneGit, notes: 'Resume lo mostrado.' }
+  ]
+});
+})();
+</script>
+</body>
+</html>

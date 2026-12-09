@@ -32,7 +32,7 @@ window.LCA_DATA = {
     }
   ],
 
-  slides: "",
+  slides: "diapositivas/",
 
   videoPairs: [
     { title: { es: "Von Neumann y ciclo de instrucción", en: "Von Neumann and the instruction cycle" }, theory: "https://youtu.be/_Qsci13M-MI", practice: "https://youtu.be/yMlsqs5Fw4A" },

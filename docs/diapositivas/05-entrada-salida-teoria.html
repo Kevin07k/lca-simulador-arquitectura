@@ -1,0 +1,941 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Par 5 · Vuelo Teclado y LCD</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#040813;color:#eaf2ff;font-family:"Segoe UI",system-ui,sans-serif}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;cursor:grab;touch-action:none;display:block}
+canvas#gl:active{cursor:grabbing}
+#vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 60% 45%,transparent 52%,#000a 100%)}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.lb{position:absolute;transform:translate(-50%,-100%);text-align:center;white-space:nowrap;padding:3px 10px;border-radius:8px;border:1px solid var(--c);
+  background:#061025d9;font-weight:700;font-size:15px;transition:opacity .4s}
+.lb small{display:block;font:700 15px Consolas,monospace;color:var(--c)}
+.lb::after{content:"";position:absolute;left:50%;top:100%;height:12px;border-left:1px solid var(--c)}
+.pk{position:absolute;transform:translate(-50%,-190%);font:700 15px Consolas,monospace;background:#ff7ad9;color:#22031a;padding:2px 10px;border-radius:12px;white-space:nowrap;box-shadow:0 0 22px #ff7ad9}
+#card{position:fixed;left:3vw;top:50%;width:min(430px,38vw);transform:translateY(-50%);perspective:1200px;pointer-events:none}
+#in{background:linear-gradient(150deg,#10224aee,#081230e8);border:1px solid #2f4d8c;border-left:5px solid var(--c,#35d6ff);border-radius:18px;padding:26px 28px;
+  box-shadow:0 30px 70px #000c;transform:rotateY(7deg);pointer-events:auto}
+#in.fly{animation:fly .9s cubic-bezier(.2,.9,.3,1)}
+@keyframes fly{from{opacity:0;transform:translateX(-120px) rotateY(75deg)}}
+#kick{font-size:14px;letter-spacing:4px;font-weight:700;color:var(--c,#35d6ff);text-transform:uppercase}
+#ttl{font-size:clamp(24px,2.5vw,38px);line-height:1.1;margin:8px 0 14px}
+#txt p{font-size:clamp(15px,1.25vw,19px);line-height:1.5;color:#b7c8ea;margin-bottom:10px}
+#txt b{color:#fff}
+#txt code{font-family:Consolas,monospace;color:#ffc247}
+#txt pre{font:clamp(13px,1.05vw,17px)/1.45 Consolas,monospace;color:#8ea4cf;margin-bottom:10px}
+#txt pre span{display:block;padding:0 8px;border-radius:5px;white-space:pre}
+#txt pre span.hl{background:#35d6ff38;color:#fff}
+body.notext #card{display:none}
+#hud{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:7px;align-items:center;white-space:nowrap;
+  background:#0a1430ea;border:1px solid #2b4478;border-radius:14px;padding:8px;transition:opacity .4s;z-index:5}
+button{font:600 14px "Segoe UI",sans-serif;color:#eaf2ff;background:#1b3366;border:1px solid #2b4478;border-radius:9px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:#35d6ff}
+#hud a{font:600 14px "Segoe UI",sans-serif;color:#eaf2ff;background:#1b3366;border:1px solid #2b4478;border-radius:9px;padding:6px 12px;text-decoration:none}
+#hud a:hover{border-color:#35d6ff}
+button.v{background:#0d6f9c;border-color:#35d6ff}
+#dots{display:flex;gap:4px;margin:0 6px}
+#dots i{width:8px;height:8px;border-radius:50%;background:#2b4478;cursor:pointer}
+#dots i.v{background:#35d6ff;box-shadow:0 0 10px #35d6ff}
+body.idle #hud{opacity:0;pointer-events:none}
+#cam{position:fixed;right:20px;top:20px;width:280px;height:205px;border-radius:16px;border:3px solid #35d6ff;overflow:hidden;display:none;background:#000;cursor:move;z-index:6}
+#cam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#err{position:fixed;inset:0;display:none;place-items:center;font-size:22px;text-align:center;padding:40px}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="vignette"></div>
+<div id="labels"></div>
+<div id="card"><div id="in"><div id="kick"></div><h1 id="ttl"></h1><div id="txt"></div></div></div>
+<div id="cam"><video autoplay muted playsinline></video></div>
+<div id="hud">
+  <a href="index.html">Menú</a><a href="05-entrada-salida-practica.html#practica">Práctica</a>
+  <button id="prev">◀</button><div id="dots"></div><button id="next">▶</button>
+  <button id="auto">Auto (A)</button><button id="hide">Texto (T)</button><button id="webcam">Cámara (C)</button><button id="full">Pantalla (F)</button>
+</div>
+<div id="err">No se pudo iniciar el 3D (WebGL).<br>Ábrelo en Chrome o Edge actualizado.</div>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const cv = $('#gl');
+const gl = cv.getContext('webgl', { antialias: true });
+const fail = m => { $('#err').style.display = 'grid'; throw new Error(m); };
+if (!gl) fail('sin WebGL');
+
+/* ============================ matematica ============================ */
+const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+const norm = a => { const l = Math.hypot(...a) || 1; return a.map(v => v/l); };
+const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+const dot = (a, b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const mul = (a, b) => { const r = new Float32Array(16); for (let c = 0; c < 4; c++) for (let l = 0; l < 4; l++) for (let k = 0; k < 4; k++) r[c*4+l] += a[k*4+l]*b[c*4+k]; return r; };
+function lookAt(eye, at, up) {
+  const z = norm(sub(eye, at)), x = norm(cross(up, z)), y = cross(z, x);
+  return new Float32Array([x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0, -dot(x,eye),-dot(y,eye),-dot(z,eye),1]);
+}
+function persp(aspect, shift) {
+  const f = 1/Math.tan(.40), near = 1, far = 320;
+  return new Float32Array([f/aspect,0,0,0, 0,f,0,0, -shift,0,(far+near)/(near-far),-1, 0,0,2*far*near/(near-far),0]);
+}
+const ortho = (r, n, f) => new Float32Array([1/r,0,0,0, 0,1/r,0,0, 0,0,-2/(f-n),0, 0,0,-(f+n)/(f-n),1]);
+const rgb = h => [1,3,5].map(i => parseInt(h.slice(i, i+2), 16)/255);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = t => t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3)/2;
+let seed = 7; const rnd = () => (seed = (seed*16807) % 2147483647) / 2147483647;
+
+/* matriz modelo T * Ry * Rz * Rx * S, y la rotacion sola para las normales */
+const M = new Float32Array(16), N = new Float32Array(9);
+function model(p, s, ry, rz, rx) {
+  const cy = Math.cos(ry||0), sy = Math.sin(ry||0), cz = Math.cos(rz||0), sz = Math.sin(rz||0), cx = Math.cos(rx||0), sx = Math.sin(rx||0);
+  N[0] = cy*cz;  N[1] = sz;     N[2] = -sy*cz;
+  N[3] = -cy*sz*cx + sy*sx; N[4] = cz*cx; N[5] = sy*sz*cx + cy*sx;
+  N[6] = cy*sz*sx + sy*cx;  N[7] = -cz*sx; N[8] = -sy*sz*sx + cy*cx;
+  M[0] = N[0]*s[0]; M[1] = N[1]*s[0]; M[2] = N[2]*s[0]; M[3] = 0;
+  M[4] = N[3]*s[1]; M[5] = N[4]*s[1]; M[6] = N[5]*s[1]; M[7] = 0;
+  M[8] = N[6]*s[2]; M[9] = N[7]*s[2]; M[10] = N[8]*s[2]; M[11] = 0;
+  M[12] = p[0]; M[13] = p[1]; M[14] = p[2]; M[15] = 1;
+}
+
+/* ============================ mallas ============================ */
+function mesh(data) {
+  const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+  return { b, n: data.length/8 };
+}
+function cubeData() {
+  const out = [];
+  [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].forEach(n => {
+    const a = n[0] ? [0,1,0] : [1,0,0], b = cross(n, a);
+    [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]].forEach(([u, v]) => out.push(...[0,1,2].map(i => (n[i] + a[i]*u + b[i]*v)*.5), ...n, (u+1)/2, (v+1)/2));
+  });
+  return out;
+}
+function cylData(seg) {
+  const out = [];
+  for (let i = 0; i < seg; i++) {
+    const a = i/seg*Math.PI*2, b = (i+1)/seg*Math.PI*2, A = [Math.cos(a)*.5, Math.sin(a)*.5], B = [Math.cos(b)*.5, Math.sin(b)*.5];
+    const side = (P, y) => out.push(P[0], y, P[1], P[0]*2, 0, P[1]*2, 0, 0);
+    side(A,-.5); side(B,.5); side(B,-.5); side(A,-.5); side(A,.5); side(B,.5);
+    [.5,-.5].forEach(y => [[0,0], y > 0 ? B : A, y > 0 ? A : B].forEach(P => out.push(P[0], y, P[1], 0, y*2, 0, P[0]+.5, P[1]+.5)));
+  }
+  return out;
+}
+const quadData = () => [[-1,-1],[1,1],[1,-1],[-1,-1],[-1,1],[1,1]].flatMap(([x, z]) => [x*.5, 0, z*.5, 0, 1, 0, (x+1)/2, (z+1)/2]);
+const MESH = { box: mesh(cubeData()), cyl: mesh(cylData(24)), quad: mesh(quadData()) };
+
+/* ============================ shaders: luz, metal y sombras reales ============================ */
+function program(vs, fs) {
+  const p = gl.createProgram();
+  [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].forEach(([t, src]) => {
+    const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) fail(gl.getShaderInfoLog(s));
+    gl.attachShader(p, s);
+  });
+  ['p','n','uv'].forEach((a, i) => gl.bindAttribLocation(p, i, a));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) fail(gl.getProgramInfoLog(p));
+  const U = {};
+  for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; U[n] = gl.getUniformLocation(p, n); }
+  return { p, U };
+}
+const MAIN = program(`
+attribute vec3 p; attribute vec3 n; attribute vec2 uv;
+uniform mat4 vp; uniform mat4 m; uniform mat3 nm; uniform mat4 lvp;
+varying vec3 vW; varying vec3 vN; varying vec3 vL; varying vec2 vUv; varying vec4 vS;
+void main(){
+  vec4 w = m*vec4(p,1.0); vW = w.xyz; vN = nm*n; vUv = uv; vS = lvp*w;
+  vL = p*vec3(length(m[0].xyz), length(m[1].xyz), length(m[2].xyz));
+  gl_Position = vp*w;
+}`, `
+precision highp float;
+uniform vec3 color, eye, sunDir; uniform float metal, rough, glow, alpha, useTex, edge;
+uniform vec3 dims; uniform sampler2D shadowMap, albedo;
+varying vec3 vW; varying vec3 vN; varying vec3 vL; varying vec2 vUv; varying vec4 vS;
+float unpack(vec4 c){ return dot(c, vec4(1.0, 1.0/255.0, 1.0/65025.0, 1.0/16581375.0)); }
+float shadow(){
+  vec3 q = vS.xyz/vS.w*0.5+0.5;
+  if (q.x<0.0||q.x>1.0||q.y<0.0||q.y>1.0||q.z>1.0) return 1.0;
+  float s = 0.0;
+  for (int i=-1;i<=1;i++) for (int j=-1;j<=1;j++)
+    s += step(q.z-0.0022, unpack(texture2D(shadowMap, q.xy+vec2(i,j)/1500.0)));
+  return s/9.0;
+}
+void main(){
+  vec3 base = color;
+  if (useTex>0.5) base *= texture2D(albedo, vUv).rgb;
+  vec3 Nn = normalize(vN), V = normalize(eye-vW), H = normalize(sunDir+V);
+  float sh = shadow(), diff = max(dot(Nn,sunDir),0.0)*sh;
+  vec3 amb = mix(vec3(0.10,0.11,0.15), vec3(0.36,0.42,0.55), Nn.y*0.5+0.5);
+  float fill = max(dot(Nn, normalize(vec3(-0.6,0.25,-0.4))),0.0);
+  float shine = mix(160.0, 6.0, rough);
+  float spec = pow(max(dot(Nn,H),0.0), shine)*(1.0-rough*0.8)*sh;
+  vec3 R = reflect(-V, Nn);
+  vec3 env = mix(vec3(0.05,0.06,0.10), vec3(0.55,0.66,0.88), smoothstep(-0.2,0.9,R.y))
+           + vec3(0.9,0.95,1.0)*pow(max(sin(R.x*5.0+R.z*3.0),0.0),16.0)*0.45*smoothstep(0.0,0.5,R.y);
+  vec3 c = base*(amb + vec3(1.05,1.0,0.92)*diff + vec3(0.18,0.30,0.55)*fill)*(1.0-metal*0.65);
+  c += mix(vec3(0.22), base*1.6, metal)*spec;
+  c += env*mix(vec3(0.04), base, metal)*(1.0-rough*0.65)*(0.35+0.65*sh)*(metal+0.15);
+  c += base*glow*1.25;
+  if (edge>0.001){
+    vec3 d = dims*0.5-abs(vL); vec3 an = step(0.5, abs(vN));
+    float e = min(min(d.x + an.x*99.0, d.y + an.y*99.0), d.z + an.z*99.0);
+    c += color*(1.0-smoothstep(0.0,0.07,e))*edge;
+  }
+  c = c/(1.0+c*0.22)*1.12;
+  float fog = clamp((distance(eye,vW)-75.0)/100.0, 0.0, 1.0);
+  gl_FragColor = vec4(mix(c, vec3(0.016,0.031,0.074), fog), alpha);
+}`);
+const DEPTH = program(`
+attribute vec3 p; uniform mat4 lvp; uniform mat4 m; varying float vD;
+void main(){ gl_Position = lvp*m*vec4(p,1.0); vD = gl_Position.z*0.5+0.5; }`, `
+precision highp float; varying float vD;
+void main(){ vec4 e = fract(vD*vec4(1.0,255.0,65025.0,16581375.0)); gl_FragColor = e - e.yzww*vec4(1.0/255.0,1.0/255.0,1.0/255.0,0.0); }`);
+
+const SH = 2048, shadowTex = gl.createTexture(), fbo = gl.createFramebuffer(), depthBuf = gl.createRenderbuffer();
+gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, SH, SH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+[[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]].forEach(([k, v]) => gl.texParameteri(gl.TEXTURE_2D, k, v));
+gl.bindRenderbuffer(gl.RENDERBUFFER, depthBuf); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, SH, SH);
+gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, shadowTex, 0);
+gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depthBuf);
+gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+const SUN = norm([.38, .82, .42]);
+const LVP = mul(ortho(31, 1, 120), lookAt([2 + SUN[0]*50, SUN[1]*50, SUN[2]*50], [2, 0, 0], [0,1,0]));
+
+/* ============================ texturas dibujadas ============================ */
+const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+function texture(w, h, paint) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); paint(g, w, h);
+  const t = gl.createTexture();
+  const upload = () => { gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); };
+  gl.activeTexture(gl.TEXTURE1); upload();
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+  return { t, g, w, h, upload };
+}
+const txt = (g, s, x, y, px, color, align) => { g.font = `bold ${px}px Consolas, monospace`; g.fillStyle = color; g.textAlign = align || 'center'; g.fillText(s, x, y); };
+/* placa base: pistas a 45 grados, vias y serigrafia */
+const PCB = texture(2048, 1024, (g, w, h) => {
+  g.fillStyle = '#0c3b36'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 5000; i++) { g.fillStyle = rnd() > .5 ? '#0e443d' : '#0a332f'; g.fillRect(rnd()*w, rnd()*h, 3, 3); }
+  for (let i = 0; i < 170; i++) {
+    let x = rnd()*w, y = rnd()*h;
+    const n = 2 + (rnd()*5 | 0), horiz = rnd() > .5, bend = rnd() > .5 ? 1 : -1, a = 60 + rnd()*260, b = 30 + rnd()*90, c = 60 + rnd()*220;
+    g.strokeStyle = rnd() > .8 ? '#4fb39a' : '#1d6d5f'; g.lineWidth = 2.5;
+    for (let k = 0; k < n; k++) {
+      const ox = horiz ? 0 : k*9, oy = horiz ? k*9 : 0;
+      const pts = horiz ? [[x, y+oy], [x+a, y+oy], [x+a+b, y+oy+b*bend], [x+a+b+c, y+oy+b*bend]] : [[x+ox, y], [x+ox, y+a], [x+ox+b*bend, y+a+b], [x+ox+b*bend, y+a+b+c]];
+      g.beginPath(); pts.forEach((p, j) => j ? g.lineTo(...p) : g.moveTo(...p)); g.stroke();
+      [pts[0], pts[3]].forEach(p => { g.fillStyle = '#c9a94e'; g.beginPath(); g.arc(p[0], p[1], 4.5, 0, 7); g.fill(); g.fillStyle = '#06201d'; g.beginPath(); g.arc(p[0], p[1], 2, 0, 7); g.fill(); });
+    }
+  }
+  g.strokeStyle = '#d8e6e2'; g.lineWidth = 3;
+  /* serigrafia: x del mundo -21..25, z -12.5..13.5 */
+  const U = x => (x + 21)/46*w, V = z => (z + 12.5)/26*h;
+  const frame = (x0, z0, x1, z1, name) => { g.strokeRect(U(x0), V(z0), U(x1)-U(x0), V(z1)-V(z0)); txt(g, name, U(x0)+8, V(z0)-10, 26, '#d8e6e2', 'left'); };
+  frame(-17.6, -7.7, -.4, 6.3, 'CPU SOCKET · LCA-8'); frame(3.2, -8.2, 9.8, 6.4, 'DIMM 0-7 · 256 B'); frame(13, 1.6, 21, 6.8, 'KBD  E0h-E7h'); frame(13, -6.2, 21, -3.2, 'LCD  E8h-EFh');
+  txt(g, 'EQUIPO LCA  ·  SIS-131  ·  REV 1.0', U(11), V(12.2), 40, '#d8e6e2', 'left');
+});
+/* oblea de silicio con el plano de los bloques (mismas coordenadas que los bloques 3D) */
+const DIE = texture(1024, 1024, (g, w, h) => {
+  const gr = g.createLinearGradient(0, 0, w, h);
+  ['#2b2f55', '#1d4a5c', '#4a2a5e', '#23335c'].forEach((c, i) => gr.addColorStop(i/3, c));
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  for (let y = 0; y < h; y += 9) for (let x = 0; x < w; x += 14) { g.fillStyle = `rgba(${120+rnd()*135|0},${140+rnd()*115|0},255,${.05+rnd()*.16})`; g.fillRect(x, y, 3 + rnd()*10, 5); }
+  const U = x => (x + 15.3)/12.6*w, V = z => (z + 5.2)/10.4*h;
+  const area = (x, z, bw, bd, color, name) => {
+    g.fillStyle = color + '55'; g.fillRect(U(x-bw/2), V(z-bd/2), bw/12.6*w, bd/10.4*h);
+    g.strokeStyle = color; g.lineWidth = 4; g.strokeRect(U(x-bw/2), V(z-bd/2), bw/12.6*w, bd/10.4*h);
+    for (let k = 6; k < bd/10.4*h - 4; k += 9) { g.fillStyle = color + '66'; g.fillRect(U(x-bw/2)+6, V(z-bd/2)+k, bw/12.6*w-12, 3); }
+    txt(g, name, U(x), V(z)+10, 30, '#ffffff');
+  };
+  area(-13.6,-2.8,2.8,3.4,'#ffc247','UC'); area(-14.4,2.4,1.5,1.6,'#a98bff','PC'); area(-12.2,2.4,1.5,1.6,'#a98bff','IR');
+  [['AX',-4.4],['BX',-2.1],['CX',.2],['DX',2.5]].forEach(([n, z]) => area(-9.6, z, 2, 1.4, '#35d6ff', n));
+  area(-6,-2.8,2.6,3.2,'#ff7ad9','ALU'); area(-6,1.4,2.6,1.4,'#3ee39a','FLAGS'); area(-3.9,-3,1.6,2,'#a98bff','MAR'); area(-3.9,2,1.6,2,'#a98bff','MDR');
+  area(-9, 4.6, 12, .6, '#ffc247', 'BUS INTERNO');
+});
+const IHS = texture(512, 512, (g, w, h) => {
+  g.fillStyle = '#c4c9d2'; g.fillRect(0, 0, w, h);
+  for (let y = 0; y < h; y++) { g.fillStyle = `rgba(${rnd() > .5 ? '255,255,255' : '70,80,100'},${rnd()*.16})`; g.fillRect(0, y, w, 1); }
+  txt(g, 'LCA', 256, 190, 130, '#3a4150'); txt(g, 'LCA-8  ·  8-BIT CPU', 256, 255, 38, '#3a4150');
+  txt(g, 'SIS-131 · UCB SANTA CRUZ', 256, 305, 30, '#3a4150'); txt(g, 'VON NEUMANN  v1.0', 256, 350, 30, '#3a4150');
+  g.fillStyle = '#c9a94e'; g.beginPath(); g.moveTo(24, 488); g.lineTo(84, 488); g.lineTo(24, 428); g.fill();
+});
+const RING = texture(256, 256, g => {
+  g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#fff'; g.lineWidth = 10; g.shadowColor = '#fff'; g.shadowBlur = 18;
+  g.beginPath(); g.arc(128, 128, 104, 0, 7); g.stroke();
+});
+const paintLcd = text => g => {
+  g.fillStyle = '#8fce55'; g.fillRect(0, 0, 1024, 256);
+  for (let i = 0; i < 8; i++) { g.fillStyle = '#7fbe48'; g.fillRect(38 + i*120, 40, 108, 176); txt(g, text[i] || '', 92 + i*120, 175, 130, '#12290a'); }
+};
+const LCD = texture(1024, 256, paintLcd(''));
+
+/* ============================ construccion de la escena ============================ */
+const objs = [], labels = {};
+function add(group, pos, size, color, extra) {
+  const o = Object.assign({ group, mesh: 'box', pos, size, color: rgb(color), metal: 0, rough: .6, delay: .15 + rnd()*.5 + (pos[0] + 22)*.03 }, extra);
+  objs.push(o); return o;
+}
+const line = (group, a, b, t, color, extra) => {
+  const d = sub(b, a);
+  return add(group, [(a[0]+b[0])/2, (a[1]+b[1])/2, (a[2]+b[2])/2], [Math.hypot(...d), t, t], color,
+    Object.assign({ ry: Math.atan2(-d[2], d[0]), rz: Math.atan2(d[1], Math.hypot(d[0], d[2])) }, extra));
+};
+const cyl = (group, x, y, z, r, h, color, extra) => add(group, [x, y, z], [r*2, h, r*2], color, Object.assign({ mesh: 'cyl' }, extra));
+function label(id, group, pos, name, value, color, extra) {
+  const d = document.createElement('div'); d.className = 'lb'; d.style.setProperty('--c', color);
+  d.innerHTML = name + '<small></small>'; $('#labels').append(d);
+  labels[id] = Object.assign({ group, pos, el: d, small: d.lastChild, init: value || '' }, extra);
+}
+const METAL = { metal: .9, rough: .25 }, GOLD = { metal: .95, rough: .3 };
+
+/* placa */
+add('board', [2, -.55, .5], [46, .6, 26], '#0a2724', { delay: 0, rough: .5 });
+add('board', [2, -.24, .5], [46, 1, 26], '#ffffff', { mesh: 'quad', tex: PCB, delay: 0, rough: .45 });
+[[-20,-11.5],[24,-11.5],[-20,12.5],[24,12.5]].forEach(([x, z]) => { cyl('board', x, -.18, z, .65, .12, '#c9a94e', GOLD); cyl('board', x, 0, z, .4, .3, '#8c929e', METAL); add('board', [x, .17, z], [.5, .03, .1], '#2a2e36'); });
+/* condensadores, bobinas, chips y conectores */
+function capacitor(x, z, r, h) {
+  cyl('deco', x, -.25 + h/2, z, r, h, '#232a3e', { rough: .35 });
+  cyl('deco', x, -.25 + h + .05, z, r*.94, .1, '#c9ced8', METAL);
+  add('deco', [x, -.25 + h + .11, z], [r*1.5, .02, .05], '#4a505c'); add('deco', [x, -.25 + h + .11, z], [.05, .02, r*1.5], '#4a505c');
+  cyl('deco', x, -.18, z, r*1.12, .14, '#101420');
+}
+for (let i = 0; i < 12; i++) capacitor(-16.5 + i*1.25, -9.4, .42, 1.3 + (i % 3)*.12);
+for (let i = 0; i < 5; i++) capacitor(-19.4, -5.5 + i*2.1, .55, 1.8);
+for (let i = 0; i < 7; i++) { add('deco', [-16 + i*2.1, .25, -11.2], [1.5, 1, 1.5], '#3b404b', { rough: .75 }); add('deco', [-16 + i*2.1, .77, -11.2], [1, .04, .5], '#9ba2ad', METAL); }
+for (let i = 0; i < 22; i++) add('deco', [-17 + i*.34 + 17, .55, -11.3], [.13, 1.6, 2], '#9fa8b8', METAL);
+[[11.6,-9],[22,10],[-18,9.5],[12,10.5]].forEach(([x, z]) => {
+  add('deco', [x, .1, z], [2.6, .7, 2.6], '#14161c', { rough: .35 }); cyl('deco', x - .8, .47, z - .8, .18, .04, '#6b7280');
+  for (let i = 0; i < 8; i++) [[-1.45, -1.05 + i*.3, .3, .08], [1.45, -1.05 + i*.3, .3, .08], [-1.05 + i*.3, -1.45, .08, .3], [-1.05 + i*.3, 1.45, .08, .3]]
+    .forEach(([dx, dz, w, d]) => add('deco', [x + dx, -.18, z + dz], [w, .1, d], '#cfd4dc', METAL));
+});
+for (let i = 0; i < 120; i++) {
+  const x = -20 + rnd()*44, z = (i % 2 ? 10.5 : -7.8) + rnd()*(i % 2 ? 2.4 : .6);
+  if (i % 2 === 0 && (x < 11 || x > 22)) continue;
+  add('deco', [x, -.14, z], [.5, .2, .26], i % 3 ? '#8a6a3a' : '#15181f'); add('deco', [x - .26, -.14, z], [.1, .22, .28], '#d5dae2', METAL); add('deco', [x + .26, -.14, z], [.1, .22, .28], '#d5dae2', METAL);
+}
+for (let i = 0; i < 4; i++) { add('deco', [23.4, .35, -5 + i*3], [1.8, 1.2, 2.2], i % 2 ? '#b9c0cc' : '#1c2233', i % 2 ? METAL : {}); add('deco', [24.32, .35, -5 + i*3], [.1, .7, 1.6], '#05070c'); }
+/* cristal de reloj */
+add('clk', [.9, -.1, -9], [2.2, .3, 1.3], '#14161c');
+cyl('clk', .35, .45, -9, .55, .8, '#d9dee8', METAL); cyl('clk', 1.45, .45, -9, .55, .8, '#d9dee8', METAL); add('clk', [.9, .45, -9], [1.1, .8, 1.1], '#d9dee8', METAL);
+label('clk', 'clk', [.9, 2.3, -9], 'Reloj (cristal)', '', '#ffc247');
+const clockLines = [[[.9,-.1,-9],[.9,-.1,-7.2],[-1.2,-.1,-6.4]], [[2,-.1,-9],[3.6,-.1,-9],[3.6,-.1,-7.5]], [[.9,-.1,-9.8],[.9,-.1,-10.2],[14,-.1,-10.2],[14,-.1,-5.8]]];
+clockLines.forEach(p => p.slice(1).forEach((b, i) => line('clk', p[i], b, .09, '#c9a94e', GOLD)));
+
+/* zocalo de la CPU con contactos y palanca */
+[[-9, -6.95, 17, .9], [-9, 6.95, 17, .9], [-17.05, 0, .9, 13], [-.95, 0, .9, 13]].forEach(([x, z, w, d]) => add('socket', [x, 0, z], [w, .5, d], '#1b1e27', { rough: .5 }));
+add('socket', [-9, -.15, 0], [15.4, .2, 13.2], '#0d0f15');
+for (let i = 0; i < 30; i++) [-6.95, 6.95].forEach(z => add('socket', [-16 + i*.48, .28, z], [.2, .06, .5], '#d9b44a', GOLD));
+for (let i = 0; i < 26; i++) [-17.05, -.95].forEach(x => add('socket', [x, .28, -6 + i*.48], [.5, .06, .2], '#d9b44a', GOLD));
+line('socket', [-17.9, .35, -7], [-17.9, .35, 6], .22, '#c9ced8', METAL); line('socket', [-17.9, .35, 6], [-17.9, 1.1, 7.4], .22, '#c9ced8', METAL);
+label('socket', 'socket', [-16.2, 1.4, 6.9], 'Zócalo', '', '#c9ced8', { ex: true });
+/* sustrato, pads y condensadores SMD */
+add('sub', [-9, .3, 0], [15, .3, 13], '#17613f', { rough: .4 });
+for (let i = 0; i < 34; i++) [-6.15, 6.15].forEach(z => add('sub', [-16 + i*.425, .47, z], [.18, .04, .34], '#d9b44a', GOLD));
+for (let i = 0; i < 9; i++) [-16.05, -1.95].forEach(x => { add('sub', [x, .55, -4.6 + i*1.15], [.36, .2, .6], '#8a6a3a'); add('sub', [x, .55, -4.92 + i*1.15], [.4, .22, .12], '#d5dae2', METAL); add('sub', [x, .55, -4.28 + i*1.15], [.4, .22, .12], '#d5dae2', METAL); });
+label('sub', 'sub', [-2.4, 1.2, 5.6], 'Sustrato', '', '#3ee39a', { ex: true });
+/* die de silicio y alambres de oro */
+add('die', [-9, .65, 0], [12.6, .4, 10.4], '#20243c', { metal: .6, rough: .2 });
+add('die', [-9, .856, 0], [12.6, 1, 10.4], '#ffffff', { mesh: 'quad', tex: DIE, metal: .15, rough: .25 });
+const wire = (a, b) => { const m = [a[0] + (b[0]-a[0])*.55, 1.25, a[2] + (b[2]-a[2])*.55]; line('wires', a, m, .045, '#f1c75a', GOLD); line('wires', m, b, .045, '#f1c75a', GOLD); };
+for (let i = 0; i < 22; i++) { const x = -14.9 + i*.56; wire([x, .86, -5.1], [x, .47, -6.05]); wire([x, .86, 5.1], [x, .47, 6.05]); }
+for (let i = 0; i < 17; i++) { const z = -4.5 + i*.56; wire([-15.2, .86, z], [-15.95, .47, z]); wire([-2.8, .86, z], [-2.05, .47, z]); }
+label('die', 'die', [-2.8, 1.6, 2], 'Die de silicio', 'aquí viven los circuitos', '#a98bff', { ex: true });
+
+/* capas que se levantan: pasta termica, tapa metalica y disipador con ventilador */
+add('paste', [-9, .93, 0], [9.5, .1, 8], '#9aa0a8', { layer: 'paste', rough: .85 });
+add('paste', [-9, .99, 0], [5, .06, 4], '#b6bcc4', { layer: 'paste', rough: .85 });
+label('paste', 'paste', [-3, 1.3, 0], 'Pasta térmica', '', '#b6bcc4', { layer: 'paste', ex: true });
+add('ihs', [-9, 1.15, 0], [14, .3, 12], '#aab0bc', Object.assign({ layer: 'ihs' }, METAL));
+add('ihs', [-9, 1.45, 0], [11, .3, 9.4], '#b8bec9', Object.assign({ layer: 'ihs' }, METAL));
+add('ihs', [-9, 1.61, 0], [10.6, 1, 9], '#ffffff', { mesh: 'quad', tex: IHS, layer: 'ihs', metal: .55, rough: .3 });
+label('ihs', 'ihs', [-2.5, 2, -2], 'Tapa metálica (IHS)', 'reparte el calor', '#e3e8f2', { layer: 'ihs', ex: true });
+add('cooler', [-9, 1.9, 0], [10.4, .5, 9.4], '#c4784a', Object.assign({ layer: 'cooler' }, METAL));
+for (let i = 0; i < 30; i++) add('cooler', [-14 + i*.345, 3.2, 0], [.12, 2.1, 9.4], '#b4bccb', Object.assign({ layer: 'cooler' }, METAL));
+[[-9,-5,11,.6], [-9,5,11,.6], [-14.2,0,.6,9.4], [-3.8,0,.6,9.4]].forEach(([x, z, w, d]) => add('cooler', [x, 4.75, z], [w, 1, d], '#161a24', { layer: 'cooler', rough: .4 }));
+for (let i = 0; i < 9; i++) add('cooler', [-9, 4.7, 0], [3.2, .12, 1.5], '#2b3550', { layer: 'cooler', fan: i/9*Math.PI*2, rough: .3, metal: .2 });
+cyl('cooler', -9, 4.8, 0, 1.4, .8, '#232b42', { layer: 'cooler', rough: .3 });
+cyl('cooler', -9, 5.23, 0, .8, .08, '#35d6ff', { layer: 'cooler', glow: .6 });
+label('cooler', 'cooler', [-3.2, 5.6, 1], 'Disipador y ventilador', '', '#35d6ff', { layer: 'cooler', ex: true });
+label('cpu', 'cooler', [-9, 7, 0], 'Procesador', '8 bits', '#a9bbe8', { layer: 'cooler' });
+
+/* bloques internos: "edificios" que brotan del silicio al abrir el chip */
+const BASE = .86;
+const city = (group, pos, size, color, extra) => add(group, pos, size, color, Object.assign({ city: true, edge: .5, rough: .35, metal: .35 }, extra));
+function part(id, x, z, w, h, d, color, name, value) {
+  city(id, [x, BASE + .12, z], [w + .2, .24, d + .2], '#1a1f33', { edge: .15 });
+  city(id, [x, BASE + .24 + h/2, z], [w, h, d], color, { dark: .38 });
+  label(id, id, [x, BASE + h + 1.7, z], name, value, color);
+}
+/* unidad de control: matriz logica que parpadea */
+part('uc', -13.6, -2.8, 2.8, 1.2, 3.4, '#ffc247', 'Unidad de control', 'micro-palabra');
+for (let i = 0; i < 6; i++) for (let j = 0; j < 7; j++) city('uc', [-14.75 + i*.46, BASE + 1.65, -4.25 + j*.48], [.3, .38, .3], '#ffd166', { logic: i*7 + j });
+cyl('uc', -13.6, BASE + 2.15, -2.8, .35, .2, '#fff2c2', { city: true, glow: .5, beacon: true });
+/* registros: 8 flip-flops que suben cuando el bit vale 1 */
+function register(id, x, z, color, name, value, w, d) {
+  part(id, x, z, w, .45, d, color, name, value);
+  for (let b = 0; b < 8; b++) city(id, [x - w/2 + w/16 + b*w/8, BASE + .8, z], [w/8 - .06, .3, d*.6], color, { bit: [id, 7 - b], y0: BASE + .69 });
+}
+register('pc', -14.4, 2.4, '#a98bff', 'PC', '008h', 1.7, 1.6);
+register('ir', -12.2, 2.4, '#a98bff', 'IR', '—', 1.7, 1.6);
+register('ax', -9.6, -4.4, '#35d6ff', 'AX', '00h', 2.1, 1.4);
+register('bx', -9.6, -2.1, '#35d6ff', 'BX', '00h', 2.1, 1.4);
+register('cx', -9.6, .2, '#35d6ff', 'CX', '05h', 2.1, 1.4);
+register('dx', -9.6, 2.5, '#35d6ff', 'DX', '00h', 2.1, 1.4);
+register('mar', -3.9, -3, '#a98bff', 'MAR', '—', 1.7, 2);
+register('mdr', -3.9, 2, '#a98bff', 'MDR', '—', 1.7, 2);
+/* ALU: ocho sumadores con acarreo; filas A, B y resultado */
+part('alu', -6, -2.8, 2.7, 1.1, 3.2, '#ff7ad9', 'ALU', '');
+for (let b = 0; b < 8; b++) {
+  const x = -7.17 + b*.334;
+  city('alu', [x, BASE + 1.45, -2.8], [.24, .12, 3], '#6a3560', { edge: .2 });
+  [['A', -3.9], ['B', -2.95], ['S', -1.7]].forEach(([row, z]) => city('alu', [x, BASE + 1.62, z], [.24, .26, .5], row === 'S' ? '#ffffff' : '#7fe4ff', { adder: [row, 7 - b], y0: BASE + 1.62 }));
+}
+part('flg', -6, 1.4, 2.6, .3, 1.4, '#3ee39a', 'FLAGS', 'ZF0 CF0 SF0');
+[0,1,2].forEach(i => city('flg', [-6.8 + i*.8, BASE + .75, 1.4], [.55, .4, .8], '#3ee39a', { flag: i }));
+/* bus interno de ocho hilos */
+for (let i = 0; i < 8; i++) city('ibus', [-9, BASE + .2, 4.27 + i*.095], [12.2, .16, .05], '#ffc247', { edge: .1, lane: i });
+label('ibus', 'ibus', [-12.5, 2.4, 4.6], 'Bus interno', '', '#ffc247');
+
+/* memoria: ocho modulos con sus chips y contactos */
+const ramColor = i => i < 3 ? '#a98bff' : i < 7 ? '#35d6ff' : '#ff6b7d';
+for (let i = 0; i < 8; i++) {
+  const z = -7 + i*1.75;
+  add('ram', [6.5, .05, z], [6.2, .55, .7], '#14161e', { rough: .45 });
+  [-3.2, 3.2].forEach(dx => add('ram', [6.5 + dx, .55, z], [.3, 1.1, .55], '#d9dee8'));
+  add('ram', [6.5, 1.55, z], [5.9, 2.5, .18], '#17613f', { drop: i, rough: .4 });
+  for (let c = 0; c < 26; c++) add('ram', [3.75 + c*.22, .52, z + .1], [.12, .34, .03], '#e0bb55', Object.assign({ drop: i }, GOLD));
+  for (let c = 0; c < 8; c++) {
+    add('ram', [4.05 + c*.7, 1.55, z + .17], [.52, 1.15, .18], '#12141b', { drop: i, rough: .3 });
+    add('ram', [4.05 + c*.7, 2.45, z + .12], [.4, .17, .09], ramColor(i), { drop: i, frame: i, cell: c });
+  }
+  add('ram', [6.5, 2.86, z], [5.9, .12, .24], ramColor(i), { drop: i, rough: .3, metal: .5, frame: i, cell: 8 });
+}
+label('ram', 'ram', [6.5, 4.8, -2], 'Memoria principal', '256 B · 8 marcos', '#35d6ff');
+label('cod', 'ram', [3.1, 3.6, -5.6], 'instrucciones', '', '#a98bff');
+label('dat', 'ram', [3.1, 3.6, 1.9], 'datos', '', '#35d6ff');
+
+/* teclado mecanico */
+add('io', [17, .05, 4.2], [7.2, .5, 4.4], '#1c2030', { rough: .35, metal: .4 });
+for (let r = 0; r < 3; r++) for (let c = 0; c < 8; c++) {
+  add('io', [14.4 + c*.74 + r*.12, .45, 2.95 + r*1.15], [.5, .3, .6], '#3a4258', { key: r*8 + c });
+  add('io', [14.4 + c*.74 + r*.12, .72, 2.95 + r*1.15], [.62, .26, .82], '#c9d2e6', { key: r*8 + c, rough: .45 });
+}
+add('io', [17, .5, 6.1], [3.6, .35, .5], '#c9d2e6', { rough: .45 });
+label('kbd', 'io', [17, 2.8, 4.2], 'Teclado', 'entrada', '#3ee39a');
+/* pantalla LCD */
+add('io', [17, 2.35, -5], [7.8, 3.1, .5], '#171b26', { rough: .35, metal: .3 });
+add('io', [17, 2.35, -4.73], [7.2, 1, 1.8], '#ffffff', { mesh: 'quad', tex: LCD, rx: Math.PI/2, glow: .35, rough: .2 });
+[14, 20].forEach(x => cyl('io', x, .4, -5, .18, 1.3, '#9aa2b2', METAL));
+label('lcd', 'io', [17, 4.8, -5], 'LCD 8x1', 'salida', '#b9ff7a');
+
+/* buses externos: pistas de cobre con relieve */
+const BUS = { addr: ['#ffc247', 7.8, 'Bus de direcciones'], data: ['#ff7ad9', 8.85, 'Bus de datos'], ctrl: ['#3ee39a', 9.9, 'Bus de control'] };
+Object.entries(BUS).forEach(([id, [color, z, name]], i) => {
+  for (let k = 0; k < 4; k++) add(id, [3, -.12, z - .27 + k*.18], [28, .16, .08], color, { metal: .6, rough: .3 });
+  [-5 + i*1.1, 5.4 + i*1.1, 15.5 + i*1.1].forEach((x, j) => {
+    const end = j === 0 ? 7.2 : 6.6;
+    for (let k = 0; k < 4; k++) add(id, [x - .18 + k*.12, -.14, (end + z)/2], [.06, .12, Math.abs(z - end)], color, { metal: .6, rough: .3 });
+  });
+  label(id, id, [-1.8 + i*3.4, 1.7, z], name, '', color);
+});
+
+
+/* ============================ piezas del par 5: letras, cola circular y video ============================ */
+const KEYS_TXT = 'QWERUIOPASDFGHJLZXCVBNM.';
+for (let i = 0; i < 24; i++) {
+  const r = i / 8 | 0, c = i % 8;
+  const t = texture(64, 64, g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 64, 64); txt(g, KEYS_TXT[i], 32, 47, 44, '#18203a'); });
+  add('io', [14.4 + c*.74 + r*.12, .857, 2.95 + r*1.15], [.54, 1, .72], '#dfe6f5', { mesh: 'quad', tex: t, key: i, rough: .5 });
+}
+const hex2 = v => v.toString(16).toUpperCase().padStart(2, '0') + 'h';
+const slotAng = i => (-90 + i*45)*Math.PI/180;
+const slotPos = (i, y) => [12 + 3*Math.cos(slotAng(i)), y == null ? 6.2 : y, 1.5 + 3*Math.sin(slotAng(i))];
+const vidPos = (i, y) => [13.15 + i*1.1, y == null ? 6.4 : y, -4.8];
+for (let i = 0; i < 8; i++) {
+  add('cola', slotPos(i, 5.4), [1.35, .16, 1.35], '#1a2744', { metal: .7, rough: .25, edge: .6 });
+  add('cola', slotPos(i, 5.85), [1.05, .7, 1.05], '#3ee39a', { slot: i, edge: .7, rough: .3 });
+  add('video', vidPos(i, 5.6), [.98, .16, 1.2], '#1a2744', { metal: .7, rough: .25, edge: .6 });
+  add('video', vidPos(i, 6.05), [.78, .7, .9], '#ffc247', { vid: i, edge: .7, rough: .3 });
+  line('cola', slotPos(i, 5.35), slotPos((i + 1) % 8, 5.35), .07, '#2f7f66', { glow: .4 });
+  label('s' + i, 'cola', slotPos(i, 7.2), hex2(0xE0 + i), '—', '#3ee39a');
+  label('v' + i, 'video', vidPos(i, 7.3 + (i % 2)*.9), hex2(0xE8 + i), '—', '#ffc247');
+}
+line('cola', [6.5, 3, 5.25], [10, 5.35, 3], .1, '#3ee39a', { glow: .5 });
+line('video', [9.4, 3, 5.25], [13.15, 5.55, -4.8], .1, '#ffc247', { glow: .5 });
+add('cola', [12, 7.3, -1.5], [.34, .9, .34], '#35d6ff', { ptr: 'head', glow: .9, edge: .5 });
+add('cola', [12, 7.3, -1.5], [.34, .9, .34], '#ffc247', { ptr: 'tail', glow: .9, edge: .5 });
+label('hd', 'cola', [12, 8.6, 1.5], 'head', 'lee', '#35d6ff');
+label('tl', 'cola', [12, 8.6, 1.5], 'tail', 'escribe', '#ffc247');
+label('qt', 'cola', [12, 6.4, 1.5], 'Cola circular', 'E0h–E7h en RAM', '#3ee39a');
+label('vt', 'video', [17, 8.9, -4.8], 'Buffer de video', 'E8h–EFh en RAM', '#ffc247');
+label('m7', 'ram', [10.6, 3.6, 5.6], 'Marco 7 (E/S)', 'E0h–FFh', '#ff6b7d');
+label('msg', 'cola', [12, 6.1, 1.9], 'Estado', '', '#ff6b7d');
+labels.pc.init = '008h'; labels.cx.init = '00h';
+
+/* ============================ rutas de datos ============================ */
+const P = {
+  uc: [-13.6, 3.4, -2.8], ax: [-9.6, 2.1, -4.4], cx: [-9.6, 2.1, .2], pc: [-14.4, 2.2, 2.4], lcd: [17, 3.2, -4.4], kbd: [17, 1.4, 4.2]
+};
+const keyPos = c => { const i = KEYS_TXT.indexOf(c), r = i / 8 | 0; return [14.4 + (i % 8)*.74 + r*.12, 1.3, 2.95 + r*1.15]; };
+const pk = (path, text, color, start, dur, arrive) => ({ path, text, color: rgb(color), start, dur, arrive });
+const arc = (a, b, h) => [a, [(a[0] + b[0])/2, Math.max(a[1], b[1]) + h, (a[2] + b[2])/2], b];
+const typed = (c, i, start, dur) => pk(arc(keyPos(c), slotPos(i), 2.5), c + ' ' + hex2(c.charCodeAt(0)), '#3ee39a', start, dur || 1);
+const sig = (name, to, start) => pk(arc(P.uc, to, 5), name, '#ffc247', start, 1.6);
+
+/* estado de la cola, el video y los registros en cada instante */
+const base = () => ({ q: Array(8).fill(''), head: 0, tail: 0, video: Array(8).fill(''), cursor: 0, ax: 0, key: -1, vals: {}, line: -1, full: false });
+const withText = (st, t) => { [...t].forEach((c, i) => { st.q[i % 8] = c; }); st.tail = t.length % 8; return st; };
+const press = (st, t, list) => list.forEach(([c, at]) => { if (t >= at - .25 && t < at + .2) st.key = KEYS_TXT.indexOf(c); });
+
+function simIdle(t) {
+  const st = withText(base(), 'HOLA');
+  [...'HOLA LCA'.slice(0, Math.floor(t*2) % 12)].forEach((c, i) => st.video[i] = c);
+  st.cursor = Math.floor(t*2) % 8; st.key = Math.floor(t*4) % 24;
+  return st;
+}
+const TYPING = [['H', .4], ['O', 1.9], ['L', 3.4], ['A', 4.9]];
+function simTyping(t) {
+  const st = base();
+  TYPING.forEach(([c, at], i) => { if (t >= at + 1) { st.q[i] = c; st.tail = i + 1; } });
+  press(st, t, TYPING);
+  return st;
+}
+const FILL = [...'ABCDEFGH'].map((c, i) => [c, .3 + i*.7]);
+function simFull(t) {
+  const st = base();
+  FILL.forEach(([c, at], i) => { if (t >= at + .6) { st.q[i] = c; st.tail = (i + 1) % 8; } });
+  press(st, t, FILL.concat([['M', 7]]));
+  if (t >= 7.7) { st.full = true; st.vals.msg = 'KBD_FULL · la 9.ª se rechaza'; } else st.vals.msg = st.q.filter(Boolean).length + ' de 8';
+  return st;
+}
+function simWait(t) {
+  const st = base();
+  st.vals.pc = '008h'; st.vals.msg = 'IN_EMPTY · la CPU espera';
+  press(st, t, [['H', 3.5]]);
+  if (t >= 4.5) { st.q[0] = 'H'; st.tail = 1; st.vals.msg = 'Llegó una tecla'; }
+  if (t >= 7.4) { st.q[0] = ''; st.head = 1; st.ax = 0x48; st.vals.pc = '00Ch'; st.vals.msg = 'IN completo'; }
+  return st;
+}
+function simIn(t) {
+  const st = withText(base(), 'HOLA');
+  st.vals.uc = 'IO=1 · Mem_R';
+  if (t >= 2.2) st.q[0] = '';
+  if (t >= 4.4) { st.ax = 0x48; st.head = 1; st.vals.uc = 'En_KBD · Ld_AX'; }
+  return st;
+}
+function simOut(t) {
+  const st = base();
+  st.ax = 0x48; st.vals.uc = 'IO=1 · Mem_W';
+  if (t >= 3.4) { st.video[0] = 'H'; st.cursor = 1; st.vals.uc = 'En_AX · Ld_LCD'; }
+  return st;
+}
+const WRAP = 'HOLA LCD!';
+function simWrap(t) {
+  const st = base();
+  [...WRAP].forEach((c, i) => { if (t >= .8 + i*.8) { st.video[i % 8] = c; st.cursor = (i + 1) % 8; st.ax = c.charCodeAt(0); } });
+  st.vals.lcd = 'cursor = ' + st.cursor;
+  return st;
+}
+const ECO = ['H', 'O', 'L', 'A', '.'], STEP = 4.4;
+function simEcho(t) {
+  const st = withText(base(), ECO.join(''));
+  st.line = 2; let shown = 0;
+  ECO.forEach((c, i) => {
+    const u = t - i*STEP;
+    if (u < 0) return;
+    if (u >= .9) st.q[i] = '';
+    if (u >= 1.5) { st.ax = c.charCodeAt(0); st.head = i + 1; }
+    st.line = u < 1.5 ? 2 : u < 1.9 ? 3 : u < 2.3 ? 4 : c === '.' ? (u < 3.3 ? 8 : 9) : u < 3.5 ? 5 : u < 3.9 ? 6 : 7;
+    if (c !== '.' && u >= 3.4) { st.video[i] = c; st.cursor = i + 1; shown = i + 1; }
+  });
+  st.vals.cx = hex2(shown);
+  return st;
+}
+const ECO_CODE = ["        MOV BX, #2Eh", "        MOV CX, #00h", "eco:    IN  AX", "        CMP AX, BX", "        JZ  fin", "        OUT AX", "        INC CX", "        JMP eco", "fin:    ST  [100h], CX", "        HLT"];
+
+/* ============================ capitulos: camara, texto y datos ============================ */
+const Q = [0,1,2,3,4,5,6,7].map(i => 's' + i), V = [0,1,2,3,4,5,6,7].map(i => 'v' + i);
+const CH = [
+  { k: 'Par 5 · Entrada y salida', t: 'Del teclado a la pantalla', c: '#35d6ff', cam: [4, 1, 0, .35, .68, 50], orbit: .08, open: 0, sim: simIdle,
+    x: ['¿Cómo hace una CPU de 8 bits para <b>escuchar</b> un teclado y <b>escribir</b> en una pantalla?', '<b>Equipo LCA</b> · SIS-131 Arquitectura de Computadoras<br>UCB San Pablo, Santa Cruz'],
+    on: [], lb: ['cpu', 'kbd', 'lcd', 'ram'], pk: [] },
+  { k: 'El problema', t: 'La CPU solo sabe leer y escribir bytes', c: '#3ee39a', cam: [3, 1, 0, -.15, .8, 46], open: 2, sim: simIdle,
+    x: ['Un teclado es lento e impredecible: nadie sabe cuándo se pulsará una tecla.', 'La solución: tratar al periférico como <b>posiciones de memoria</b> y usar los mismos buses.'],
+    on: ['io', 'addr', 'data', 'ctrl'], lb: ['uc', 'kbd', 'lcd', 'addr', 'data', 'ctrl'], period: 6,
+    pk: [pk(arc(P.kbd, P.ax, 8), 'tecla', '#3ee39a', 0, 2.8), pk(arc(P.ax, P.lcd, 10), 'carácter', '#ffc247', 2.2, 2.8)] },
+  { k: 'La técnica', t: 'E/S mapeada en memoria', c: '#ff6b7d', cam: [8, 1.5, 3, -.55, .55, 19], open: 2, sim: simIdle,
+    x: ['El último módulo, el <b style="color:#ff6b7d">marco 7</b>, no guarda programas: es el espacio de <b>entrada y salida</b>.', 'En LCA se accede con <code>IN</code> y <code>OUT</code>, y la señal <b>IO = 1</b> indica que es un periférico.'],
+    on: ['ram'], lb: ['m7', 'ram'], pk: [] },
+  { k: 'El mapa', t: 'Dos zonas de 8 bytes', c: '#ffc247', cam: [13.5, 5, -1, -.12, .62, 24], open: 2, sim: simIdle,
+    x: ['<b style="color:#3ee39a">E0h–E7h</b>: cola del teclado.', '<b style="color:#ffc247">E8h–EFh</b>: buffer de video del LCD.', 'Son <b>bytes reales de la RAM</b>: se pueden mirar como cualquier dato.'],
+    on: ['cola', 'video'], lb: ['qt', 'vt', 'm7'], pk: [] },
+  { k: 'Entrada', t: 'Se pulsa una tecla', c: '#3ee39a', cam: [12.4, 4.6, 2.4, .2, .82, 22], open: 2, sim: simTyping, period: 8,
+    x: ['Cada tecla se convierte en su código <b>ASCII</b>.', 'H = <code>48h</code> · O = <code>4Fh</code> · L = <code>4Ch</code> · A = <code>41h</code>', 'El controlador la guarda en la cola, en la posición <b>tail</b>.'],
+    on: ['cola', 'io'], lb: ['s0', 's1', 's2', 's3', 'tl', 'kbd'], pk: TYPING.map(([c, at], i) => typed(c, i, at)) },
+  { k: 'La estructura', t: 'Cola circular de 8 bytes', c: '#3ee39a', cam: [12, 6, 1.5, 0, 1.02, 15], open: 2, sim: simFull, period: 11,
+    x: ['La primera en entrar es la primera en salir (<b>FIFO</b>).', '<b style="color:#35d6ff">head</b> lee y <b style="color:#ffc247">tail</b> escribe; al llegar a 7 vuelven a 0.', 'Con la cola llena, la novena tecla se rechaza: <code>KBD_FULL</code>.'],
+    on: ['cola'], lb: Q.concat(['msg']), pk: FILL.map(([c, at], i) => typed(c, i, at, .6)).concat([pk([keyPos('M'), [15, 9, 4], slotPos(0, 7.6), [9, 10, -2]], 'M ✕', '#ff6b7d', 7, 2)]) },
+  { k: 'Caso especial', t: '¿Y si no hay teclas?', c: '#ffc247', cam: [1.5, 3, 0, .1, .82, 42], open: 2, sim: simWait, period: 11,
+    x: ['La CPU ejecuta <code>IN AX</code> con la cola vacía.', '<b>No es un error</b>: espera, y el PC no avanza.', 'Cuando llega una tecla, el mismo <code>IN</code> se completa.'],
+    on: ['uc', 'cola', 'pc', 'ax'], lb: ['pc', 'ax', 'msg', 's0'],
+    pk: [sig('¿hay tecla?', slotPos(0), .2), sig('¿hay tecla?', slotPos(0), 1.9), typed('H', 0, 3.5), pk(arc(slotPos(0), P.ax, 6), '48h', '#ff7ad9', 5.6, 1.8)] },
+  { k: 'Instrucción IN', t: 'IN AX: leer una tecla', c: '#35d6ff', cam: [1.5, 3, 0, .18, .85, 42], open: 2, sim: simIn, period: 8,
+    x: ['La unidad de control activa <code>IO</code> y <code>Mem_R</code>.', 'Solo el teclado habla (<code>En_KBD</code>) y solo AX escucha (<code>Ld_AX</code>).', 'Después, <b>head</b> avanza: cada tecla se lee una sola vez.'],
+    on: ['uc', 'cola', 'ax', 'ctrl'], lb: ['uc', 'ax', 's0', 's1', 'hd'],
+    pk: [sig('IO · Mem_R', slotPos(0), .2), sig('En_KBD', slotPos(1), .9), pk(arc(slotPos(0), P.ax, 7), '48h', '#ff7ad9', 2.2, 2.2)] },
+  { k: 'Instrucción OUT', t: 'OUT AX: escribir en pantalla', c: '#ffc247', cam: [3, 3.5, -3, -.12, .8, 40], open: 2, sim: simOut, period: 8,
+    x: ['AX contiene <code>48h</code>, la letra H.', '<code>IO</code>, <code>Mem_W</code>, <code>En_AX</code> y <code>Ld_LCD</code>.', 'El byte se guarda en <code>E8h</code> y el cursor pasa a la posición 1.'],
+    on: ['uc', 'ax', 'video', 'ctrl'], lb: ['uc', 'ax', 'v0', 'lcd'],
+    pk: [sig('IO · Mem_W', P.ax, .2), sig('Ld_LCD', vidPos(0), .8), pk(arc(P.ax, vidPos(0), 6), '48h', '#ff7ad9', 1.2, 2.2), pk([vidPos(0), [13.5, 4.5, -3.5], [14.1, 2.4, -4.6]], 'H', '#b9ff7a', 3.5, 1.2)] },
+  { k: 'La pantalla', t: 'LCD 8x1: lo que está en RAM se ve', c: '#b9ff7a', cam: [17, 4.6, -4.8, 0, .42, 15], open: 2, sim: simWrap, period: 11,
+    x: ['La pantalla se lee directamente de <code>E8h–EFh</code>.', 'Escribimos <code>HOLA LCD!</code>, que tiene <b>9</b> caracteres.', 'El noveno vuelve al inicio: queda <code>!OLA LCD</code>.'],
+    on: ['video', 'io'], hide: 'cola', lb: V, pk: [...WRAP].map((c, i) => pk([vidPos(i % 8, 8), vidPos(i % 8)], '', '#ffc247', .3 + i*.8, .5)) },
+  { k: 'Todo junto', t: 'El programa ECO', c: '#ff7ad9', cam: [4, 3, 0, 0, .92, 48], open: 2, sim: simEcho, period: 23, code: true,
+    x: ['<pre>' + ECO_CODE.map(l => `<span>${l}</span>`).join('') + '</pre>', 'Cada tecla va a la pantalla. El punto termina el programa.'],
+    on: ['cola', 'video', 'ax', 'cx', 'uc'], lb: ['ax', 'cx', 'qt', 'vt', 'uc'],
+    pk: ECO.flatMap((c, i) => [pk(arc(slotPos(i), P.ax, 6), hex2(c.charCodeAt(0)), '#3ee39a', i*STEP + .2, 1.3)].concat(c === '.' ? [] : [pk(arc(P.ax, vidPos(i), 7), c, '#ffc247', i*STEP + 2.2, 1.2)])) },
+  { k: 'Para recordar', t: 'Entrada y salida en cuatro ideas', c: '#35d6ff', cam: [4, 1, 0, -.3, .8, 50], orbit: .1, open: 2, sim: simIdle,
+    x: ['Los periféricos se ven como <b>bytes de memoria</b>.', 'Teclado: <b>cola circular</b> en E0h–E7h.', 'LCD: <b>buffer de video</b> en E8h–EFh.', '<b>IN</b> lee y <b>OUT</b> escribe, con IO = 1.'],
+    on: [], lb: ['uc', 'kbd', 'lcd', 'qt', 'vt'], period: 5, pk: [pk(arc(P.kbd, P.ax, 9), '', '#3ee39a', 0, 2.5), pk(arc(P.ax, P.lcd, 11), '', '#ffc247', 1.8, 2.5)] }
+];
+
+/* ============================ camara tipo dron ============================ */
+const cam = { x: 2, y: 0, z: 0, yaw: -1.6, pitch: 1.3, dist: 95 };
+let from = null, flight = 1, ch = -1, t0 = 0, user = { yaw: 0, pitch: 0, zoom: 1 }, orbit = 0, autoOn = false, autoAt = 0, openNow = 0;
+const KEYS = ['x','y','z','yaw','pitch','dist'];
+function go(n) {
+  n = clamp(n, 0, CH.length - 1);
+  if (n === ch) return;
+  from = Object.assign({}, cam); from.yaw += orbit + user.yaw; from.pitch += user.pitch; from.dist *= user.zoom;
+  ch = n; flight = 0; orbit = 0; user = { yaw: 0, pitch: 0, zoom: 1 };
+  if (window.Guion) Guion.ir(n);
+  const c = CH[ch];
+  t0 = performance.now()/1000; autoAt = t0;
+  $('#kick').textContent = c.k; $('#ttl').textContent = c.t; $('#txt').innerHTML = c.x.map(p => `<p>${p}</p>`).join('');
+  document.documentElement.style.setProperty('--c', c.c);
+  const inner = $('#in'); inner.classList.remove('fly'); void inner.offsetWidth; inner.classList.add('fly');
+  document.querySelectorAll('#dots i').forEach((d, i) => d.classList.toggle('v', i === ch));
+  try { history.replaceState(null, '', '#' + (ch + 1)); } catch (e) { /* visor incrustado: sin historial */ }
+}
+
+/* ============================ dibujo ============================ */
+let prog = MAIN, boundMesh = null;
+function bind(name) {
+  const m = MESH[name]; if (boundMesh === m) return m;
+  boundMesh = m; gl.bindBuffer(gl.ARRAY_BUFFER, m.b);
+  [[0, 3, 0], [1, 3, 12], [2, 2, 24]].forEach(([i, n, off]) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 32, off); });
+  return m;
+}
+function draw(d) {
+  const m = bind(d.mesh || 'box'), U = prog.U;
+  model(d.pos, d.size, d.ry, d.rz, d.rx);
+  gl.uniformMatrix4fv(U.m, false, M);
+  if (prog === MAIN) {
+    gl.uniformMatrix3fv(U.nm, false, N);
+    gl.uniform3fv(U.color, d.color); gl.uniform3fv(U.dims, d.size);
+    gl.uniform1f(U.metal, d.metal || 0); gl.uniform1f(U.rough, d.rough == null ? .6 : d.rough);
+    gl.uniform1f(U.glow, d.glow || 0); gl.uniform1f(U.alpha, d.alpha == null ? 1 : d.alpha);
+    gl.uniform1f(U.edge, d.edge || 0); gl.uniform1f(U.useTex, d.tex ? 1 : 0);
+    if (d.tex) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, d.tex.t); }
+  }
+  gl.drawArrays(gl.TRIANGLES, 0, m.n);
+}
+function along(path, t) {
+  const seg = path.slice(1).map((p, i) => Math.hypot(...sub(p, path[i])));
+  let d = t * seg.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < seg.length; i++) {
+    if (d <= seg[i] || i === seg.length - 1) { const k = seg[i] ? Math.min(1, d/seg[i]) : 0; return path[i].map((v, j) => v + (path[i+1][j] - v)*k); }
+    d -= seg[i];
+  }
+}
+/* curva suave (Catmull-Rom) por los puntos de la ruta */
+function curve(path, t) {
+  const n = path.length - 1, i = Math.min(n - 1, Math.floor(t*n)), u = t*n - i;
+  const p0 = path[Math.max(0, i-1)], p1 = path[i], p2 = path[i+1], p3 = path[Math.min(n, i+2)];
+  return [0,1,2].map(k => .5*(2*p1[k] + (p2[k]-p0[k])*u + (2*p0[k]-5*p1[k]+4*p2[k]-p3[k])*u*u + (3*p1[k]-p0[k]-3*p2[k]+p3[k])*u*u*u));
+}
+const place = (path, t) => { const a = along(path, t), b = curve(path, t); return [0,1,2].map(k => a[k]*.65 + b[k]*.35); };
+
+/* particulas: electrones sobre los buses y motas en el aire */
+const sparks = Array.from({ length: 70 }, (_, i) => ({ lane: i % 3, off: rnd(), speed: .05 + rnd()*.09, k: rnd()*4 | 0 }));
+const dust = Array.from({ length: 90 }, () => [-24 + rnd()*52, 1 + rnd()*16, -15 + rnd()*30, rnd()*7]);
+
+const tags = [];
+function project(m, p, w, h) {
+  const x = m[0]*p[0] + m[4]*p[1] + m[8]*p[2] + m[12], y = m[1]*p[0] + m[5]*p[1] + m[9]*p[2] + m[13], q = m[3]*p[0] + m[7]*p[1] + m[11]*p[2] + m[15];
+  return q > 0 ? [(x/q + 1)*w/2, (1 - y/q)*h/2] : null;
+}
+const hexByte = v => { const m = /^([0-9A-F]{1,3})h/.exec(v || ''); return m ? parseInt(m[1], 16) & 255 : 0; };
+const lift = { paste: 4.6, ihs: 7, cooler: 10 }, liftOpen = { paste: 11, ihs: 14, cooler: 19 };
+let born = null, last = 0, lcdShown = null;
+
+function frame(ms) {
+  const now = ms/1000, dt = Math.min(.05, now - last || 0); last = now;
+  if (born === null) born = now;
+  const c = CH[ch], w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2), age = now - born;
+  if (cv.width !== Math.round(w*dpr) || cv.height !== Math.round(h*dpr)) { cv.width = Math.round(w*dpr); cv.height = Math.round(h*dpr); }
+
+  /* vuelo entre paradas: sube, se inclina y baja, como un dron */
+  flight = Math.min(1, flight + dt/2.6);
+  const k = ease(flight), target = { x: c.cam[0], y: c.cam[1], z: c.cam[2], yaw: c.cam[3], pitch: c.cam[4], dist: c.cam[5] };
+  KEYS.forEach(n => cam[n] = from[n] + (target[n] - from[n])*k);
+  const hop = Math.sin(Math.PI*flight);
+  cam.dist += hop*8; cam.pitch += hop*.1;
+  if (flight >= 1) orbit += (c.orbit || 0)*dt;
+  openNow += clamp(c.open - openNow, -dt*1.1, dt*1.1);
+  const textOn = !document.body.classList.contains('notext');
+  const yaw = cam.yaw + orbit + user.yaw + Math.sin(now*.5)*.03, pitch = clamp(cam.pitch + user.pitch + Math.sin(now*.37)*.01, .06, 1.5);
+  const dist = cam.dist*user.zoom*Math.max(1, 1.55/(w/h));
+  const at = [cam.x, cam.y, cam.z];
+  const eye = [at[0] + dist*Math.cos(pitch)*Math.sin(yaw), at[1] + dist*Math.sin(pitch), at[2] + dist*Math.cos(pitch)*Math.cos(yaw)];
+  const roll = hop*.07*Math.sign(target.x - from.x || 1);
+  const vp = mul(persp(w/h, textOn && w > 900 ? .34 : .12*textOn), lookAt(eye, at, norm([Math.sin(roll)*Math.cos(yaw), Math.cos(roll), -Math.sin(roll)*Math.sin(yaw)])));
+
+  /* ---- datos de la parada ---- */
+  const values = Object.assign({}, c.set || {});
+  const period = c.period || (c.pk.length ? Math.max(...c.pk.map(p => p.start + p.dur)) + 1.8 : 8);
+  const since = flight < .65 ? -1 : now - t0 - 1.7;
+  const time = since < 0 ? -1 : since % period;
+  const live = [];
+  c.pk.forEach(p => {
+    if (time < p.start) return;
+    const u = (time - p.start)/p.dur;
+    if (u >= 1) { Object.assign(values, p.arrive || {}); return; }
+    live.push([p, u]);
+  });
+  const st = c.sim(Math.max(0, time < 0 && c.period ? 0 : since < 0 ? 0 : since % period));
+  Object.assign(values, st.vals);
+  values.ax = hex2(st.ax);
+  for (let i = 0; i < 8; i++) { values['s' + i] = st.q[i] || '—'; values['v' + i] = st.video[i] === ' ' ? '␠' : st.video[i] || '—'; }
+  labels.hd.pos = slotPos(st.head % 8, 8.3); labels.tl.pos = slotPos(st.tail % 8, st.head % 8 === st.tail % 8 ? 9.5 : 8.3);
+  if (c.code) document.querySelectorAll('#txt pre span').forEach((e, i) => e.classList.toggle('hl', i === st.line));
+  const reg = id => hexByte(values[id] != null ? values[id] : labels[id] ? labels[id].init : '');
+  const counter = c.count && since >= 0 ? Math.floor(since*3) : null;
+  /* sumador: cuantos bits ya salieron */
+  let A = reg('ax'), B = reg('cx'), done = 0;
+  if (c.add) {
+    A = c.add[0]; B = c.add[1];
+    const t = c.add[2] < 0 ? 99 : (c.pk.length ? time : since % 7) - c.add[2];
+    done = c.add[2] < 0 ? 8 : clamp(Math.floor(t/.35), 0, 8);
+  }
+  const S = (A + B) & 255;
+  if (c.add && c.add[0] === 0x3B) values.alu = done >= 8 ? '3Bh + 2Dh = 68h' : done ? 'bit ' + (done - 1) + (((A & ((1 << done) - 1)) + (B & ((1 << done) - 1))) >> done ? ' · acarreo' : '') : '3Bh + 2Dh';
+
+  /* ---- armar la lista de este cuadro ---- */
+  const solid = [], clear = [];
+  const pulse = .5 + .5*Math.sin(now*4), focus = c.on.length > 0, grown = ease(clamp(openNow - 1, 0, 1));
+  const beat = (now*1.6) % 1, pressing = st.key;
+  objs.forEach(o => {
+    const intro = ease(clamp((age - o.delay)/1.2, 0, 1));
+    if (intro <= 0 || o.group === c.hide) return;
+    const d = { mesh: o.mesh, pos: o.pos.slice(), size: o.size, color: o.color, metal: o.metal, rough: o.rough, ry: o.ry, rz: o.rz, rx: o.rx, tex: o.tex, edge: o.edge, glow: o.glow || 0 };
+    d.pos[1] += (1 - intro)*(o.group === 'board' ? -8 : 7 + o.pos[0]*.1);
+    const on = c.on.includes(o.group);
+    if (o.layer) {
+      const a = clamp(openNow, 0, 1), b = clamp(openNow - 1, 0, 1);
+      d.pos[1] += lift[o.layer]*ease(a) + (liftOpen[o.layer] - lift[o.layer])*ease(b) + (openNow > .5 && openNow < 1.5 ? Math.sin(now*1.3 + lift[o.layer])*.12 : 0);
+      if (b > 0) d.alpha = 1 - ease(clamp(b*1.4, 0, 1));
+      if (d.alpha != null && d.alpha < .03) return;
+    }
+    if (o.group === 'wires' && openNow > 1.3) d.glow += Math.max(0, Math.sin(now*5 - o.pos[0] - o.pos[2]))*.35;
+    if (o.fan != null) {
+      const a = o.fan + now*9;
+      d.pos[0] += Math.cos(a)*2.55; d.pos[2] += Math.sin(a)*2.55; d.ry = -a; d.rx = .5;
+    }
+    if (o.city) {
+      if (grown <= .01) return;
+      d.pos[1] = BASE + (d.pos[1] - BASE)*grown; d.size = [o.size[0], o.size[1]*grown, o.size[2]];
+      if (focus && !on) d.color = o.color.map(v => v*.4);
+      if (o.dark) d.color = d.color.map(v => v*(on ? .55 : o.dark));
+      if (on) d.edge = (o.edge || 0) + .5*pulse;
+    } else if (focus && !on && (o.group === 'ram' || o.group === 'io')) d.color = o.color.map(v => v*.55);
+    if (o.bit) {
+      const [id, bit] = o.bit;
+      let v = reg(id);
+      if (counter != null) v = (counter*({ ax: 1, bx: 5, cx: 255, dx: 17 }[id] || 1) + ({ cx: 5 }[id] || 0)) & 255;
+      const set = (v >> bit) & 1;
+      o.h = (o.h || 0) + (set - (o.h || 0))*Math.min(1, dt*9);
+      d.size = [o.size[0], (.12 + .75*o.h)*grown, o.size[2]]; d.pos[1] = BASE + (o.y0 - BASE + d.size[1]/2)*grown;
+      d.glow = o.h*(on ? .75 : .3); d.color = o.h > .5 ? o.color : o.color.map(v => v*.3);
+      if (o.h > .5 && focus && !on) d.color = o.color.map(v => v*.45);
+    }
+    if (o.adder) {
+      const [row, bit] = o.adder;
+      const set = row === 'S' ? (bit < done && (S >> bit) & 1) : ((row === 'A' ? A : B) >> bit) & 1;
+      const working = c.add && c.add[2] >= 0 && bit === done && done < 8;
+      d.glow = set ? .8 : 0; d.color = set ? o.color : o.color.map(v => v*.22);
+      if (working) { d.glow = 1; d.color = rgb('#ffc247'); d.pos[1] += .35*grown; }
+      else if (set) d.pos[1] += .18*grown;
+    }
+    if (o.flag != null) { d.color = o.color.map(v => v*.28); d.glow = 0; }
+    if (o.logic != null) {
+      const lit = Math.sin(o.logic*12.9 + Math.floor(now*(on ? 7 : 2.5))*7.7) > .45;
+      d.glow = lit ? (on ? .9 : .35) : 0; d.size = [o.size[0], d.size[1]*(lit ? 1.45 : .8), o.size[2]];
+    }
+    if (o.beacon) { d.glow = .4 + .6*pulse; d.ry = now*2; }
+    if (o.lane != null) d.glow = (on ? .25 : 0) + Math.max(0, Math.sin(now*6 + o.lane*.8))*(on ? .35 : .05);
+    if (o.frame != null) {
+      const wave = Math.max(0, Math.sin(now*3.4 - o.frame*.8 - o.cell*.55));
+      d.glow = (on ? .2 : 0) + wave*wave*(on ? 1 : .35);
+    }
+    if (o.drop != null && c.on.length === 1 && c.on[0] === 'ram') d.pos[1] += Math.max(0, Math.sin(now*2 - o.drop*.7))*.45;
+    if (o.key != null && o.key === pressing) { d.pos[1] -= .2; d.glow = .6; }
+    if (o.slot != null || o.vid != null) {
+      const v = o.slot != null ? st.q[o.slot] : st.video[o.vid];
+      o.h = (o.h || 0) + ((v ? 1 : 0) - (o.h || 0))*Math.min(1, dt*8);
+      d.size = [o.size[0], .12 + o.size[1]*o.h, o.size[2]]; d.pos[1] += (d.size[1] - o.size[1])/2;
+      d.color = o.color.map(x => x*(.22 + .78*o.h)); d.glow = o.h*(on ? .45 + .25*pulse : .25);
+      if (o.slot != null && st.full) { d.color = rgb('#ff6b7d'); d.glow = .3 + .6*pulse; }
+      if (o.vid === st.cursor) d.glow += .3*pulse;
+    }
+    if (o.ptr) {
+      const goal = slotAng(st[o.ptr] % 8);
+      if (o.a == null) o.a = goal;
+      o.a += Math.atan2(Math.sin(goal - o.a), Math.cos(goal - o.a))*Math.min(1, dt*7);
+      const r = o.ptr === 'head' ? 3 : 2.3;
+      d.pos[0] = 12 + r*Math.cos(o.a); d.pos[2] = 1.5 + r*Math.sin(o.a); d.pos[1] += Math.sin(now*4)*.15 + (o.ptr === 'tail' ? .5 : 0); d.ry = now*2;
+    }
+    if (BUS[o.group]) d.glow = (on ? .35 + .35*pulse : .04);
+    if (o.group === 'clk' && c.clock) d.glow = o.metal > .8 ? Math.pow(1 - beat, 3)*.7 : .2;
+    (d.alpha != null && d.alpha < .999 ? clear : solid).push(d);
+  });
+
+  /* ---- sombras ---- */
+  gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, SH, SH);
+  gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  prog = DEPTH; gl.useProgram(DEPTH.p); gl.uniformMatrix4fv(DEPTH.U.lvp, false, LVP);
+  solid.forEach(d => { if (d.mesh !== 'quad') draw(d); });
+  clear.forEach(d => { if (d.alpha > .5 && d.mesh !== 'quad') draw(d); });
+
+  /* ---- escena ---- */
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height);
+  gl.clearColor(.016, .031, .074, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  prog = MAIN; gl.useProgram(MAIN.p);
+  const U = MAIN.U;
+  gl.uniformMatrix4fv(U.vp, false, vp); gl.uniformMatrix4fv(U.lvp, false, LVP); gl.uniform3fv(U.eye, eye); gl.uniform3fv(U.sunDir, SUN);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, shadowTex); gl.uniform1i(U.shadowMap, 0); gl.uniform1i(U.albedo, 1);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, LCD.t);
+  /* el LCD muestra exactamente el buffer de video */
+  const shown = st.video.map(x => x || ' ').join('');
+  if (shown !== lcdShown) { lcdShown = shown; paintLcd(shown)(LCD.g); LCD.upload(); }
+  solid.forEach(draw);
+
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  clear.forEach(draw);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+  const spark = (pos, s, color, alpha, glow) => draw({ pos, size: [s, s, s], color, glow: glow == null ? .9 : glow, alpha, rough: 1 });
+  live.forEach(([p, u]) => {
+    const e = ease(u)*.5 + u*.5;
+    for (let i = 16; i >= 0; i--) spark(place(p.path, Math.max(0, e - i*.011)), .5 - i*.023, p.color, i ? .45 - i*.025 : 1);
+    const q = place(p.path, e);
+    spark(q, 1.1, p.color, .16, .5);
+    for (let i = 0; i < 6; i++) { const a = now*7 + i*Math.PI/3; spark([q[0] + Math.cos(a)*.75, q[1] + Math.sin(a*1.7)*.3, q[2] + Math.sin(a)*.75], .12, p.color, .8); }
+    if (u > .86) draw({ mesh: 'quad', pos: p.path[p.path.length-1], size: [(u - .86)*30, 1, (u - .86)*30], color: p.color, tex: RING, glow: 1, alpha: (1 - u)*6, rough: 1 });
+  });
+  if (age > 2) sparks.forEach(s => {
+    const z = Object.values(BUS)[s.lane][1] - .27 + s.k*.18, u = (now*s.speed + s.off) % 1, back = s.lane === 1 && s.k % 2;
+    const on = c.on.includes(Object.keys(BUS)[s.lane]);
+    for (let i = 0; i < 4; i++) spark([-11 + 28*(back ? 1 - u : u) + (back ? i : -i)*.16, .02, z], .15 - i*.025, rgb(Object.values(BUS)[s.lane][0]), (on ? 1 : .4) - i*.09);
+  });
+  dust.forEach(([x, y, z, f]) => spark([x + Math.sin(now*.2 + f)*1.5, y + Math.sin(now*.35 + f*3)*.8, z], .07, rgb('#7fb4ff'), .35));
+  /* pulsos de reloj */
+  if (age > 2) {
+    for (let i = 0; i < (c.clock ? 3 : 1); i++) {
+      const u = (beat + i/3) % 1, s = 2 + u*(c.clock ? 15 : 5);
+      draw({ mesh: 'quad', pos: [.9, -.18 + i*.01, -9], size: [s, 1, s], color: rgb('#ffc247'), tex: RING, glow: .8, alpha: (1 - u)*(c.clock ? .9 : .35), rough: 1 });
+    }
+    clockLines.forEach(p => { for (let i = 0; i < 5; i++) spark(along(p, clamp(beat*1.15 - i*.035, 0, 1)), .3 - i*.045, rgb('#ffe08a'), (c.clock ? 1 : .45) - i*.15); });
+  }
+  /* aire caliente que sale del ventilador */
+  if (openNow < .4 && age > 2.5) for (let i = 0; i < 26; i++) {
+    const u = (now*.45 + i*.137) % 1, a = i*2.4 + now*1.6, r = .8 + (i % 5)*.7 + u*1.5;
+    spark([-9 + Math.cos(a)*r, 5.3 + u*4.5, Math.sin(a)*r], .13, rgb('#ff9a5a'), (1 - u)*.6);
+  }
+  /* columnas de luz sobre lo enfocado */
+  if (flight > .8 && grown > .9) Object.values(labels).forEach(l => {
+    if (!l.layer && !l.ex && c.on.includes(l.group) && l.pos[0] < 0) draw({ pos: [l.pos[0], l.pos[1]/2 + .7, l.pos[2]], size: [.05, l.pos[1] - 1.4, .05], color: rgb('#8fd8ff'), glow: .6, alpha: .25 + .2*pulse });
+  });
+  gl.depthMask(true);
+
+  /* ---- etiquetas ---- */
+  Object.entries(labels).forEach(([id, l]) => {
+    const show = c.lb.includes(id) && age > 1.4 && flight > .5;
+    const y = l.layer ? lift[l.layer]*clamp(openNow, 0, 1) : 0;
+    const s = show && project(vp, [l.pos[0], l.pos[1] + y, l.pos[2]], w, h);
+    l.el.style.opacity = s ? 1 : 0;
+    if (s) { l.el.style.left = s[0] + 'px'; l.el.style.top = s[1] - 12 + 'px'; }
+    let v = values[id] != null ? values[id] : l.init;
+    if (counter != null && ['ax','bx','cx','dx'].includes(id)) v = ((counter*({ ax: 1, bx: 5, cx: 255, dx: 17 }[id]) + ({ cx: 5 }[id] || 0)) & 255).toString(16).toUpperCase().padStart(2, '0') + 'h';
+    if (l.small.textContent !== v) l.small.textContent = v;
+  });
+  let n = 0;
+  live.forEach(([p, u]) => {
+    const s = p.text && project(vp, place(p.path, ease(u)*.5 + u*.5), w, h);
+    if (!s) return;
+    const tag = tags[n] || (tags[n] = $('#labels').appendChild(Object.assign(document.createElement('div'), { className: 'pk' })));
+    tag.textContent = p.text; tag.style.display = ''; tag.style.left = s[0] + 'px'; tag.style.top = s[1] + 'px'; n++;
+  });
+  tags.slice(n).forEach(t => t.style.display = 'none');
+
+  if (autoOn && now - autoAt > Math.max(12, period + 3)) { if (ch < CH.length - 1) go(ch + 1); else setAuto(false); }
+  requestAnimationFrame(frame);
+}
+
+/* ============================ controles ============================ */
+function setAuto(v) { autoOn = v; autoAt = performance.now()/1000; $('#auto').classList.toggle('v', v); }
+CH.forEach((c, i) => { const d = document.createElement('i'); d.title = c.t; d.onclick = () => go(i); $('#dots').append(d); });
+$('#next').onclick = () => go(ch + 1);
+$('#prev').onclick = () => go(ch - 1);
+$('#auto').onclick = () => setAuto(!autoOn);
+$('#hide').onclick = () => document.body.classList.toggle('notext');
+const full = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+$('#full').onclick = full;
+async function webcam() {
+  const v = $('#cam video');
+  if (v.srcObject) { v.srcObject.getTracks().forEach(t => t.stop()); v.srcObject = null; $('#cam').style.display = 'none'; return; }
+  try { v.srcObject = await navigator.mediaDevices.getUserMedia({ video: true }); $('#cam').style.display = 'block'; }
+  catch (e) { alert('No se pudo abrir la cámara: ' + e.message); }
+}
+$('#webcam').onclick = webcam;
+let camDrag = null;
+$('#cam').onpointerdown = e => { const r = $('#cam').getBoundingClientRect(); camDrag = [e.clientX - r.left, e.clientY - r.top]; $('#cam').setPointerCapture(e.pointerId); };
+$('#cam').onpointermove = e => { if (camDrag) Object.assign($('#cam').style, { left: e.clientX - camDrag[0] + 'px', top: e.clientY - camDrag[1] + 'px', right: 'auto' }); };
+$('#cam').onpointerup = () => camDrag = null;
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 'arrowright' || k === ' ' || k === 'pagedown') { e.preventDefault(); go(ch + 1); }
+  else if (k === 'arrowleft' || k === 'pageup') { e.preventDefault(); go(ch - 1); }
+  else if (k === 'home') go(0);
+  else if (k === 'a') setAuto(!autoOn);
+  else if (k === 't') document.body.classList.toggle('notext');
+  else if (k === 'c') webcam();
+  else if (k === 'f') full();
+  else if (k === 'r') { user = { yaw: 0, pitch: 0, zoom: 1 }; orbit = 0; }
+});
+document.addEventListener('click', e => { if (e.target.tagName === 'BUTTON') e.target.blur(); });
+let drag = null;
+cv.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', e => {
+  if (!drag) return;
+  user.yaw -= (e.clientX - drag[0])*.006; user.pitch += (e.clientY - drag[1])*.004; drag = [e.clientX, e.clientY];
+});
+cv.addEventListener('pointerup', () => drag = null);
+cv.addEventListener('wheel', e => { e.preventDefault(); user.zoom = clamp(user.zoom*(e.deltaY > 0 ? 1.1 : .9), .35, 2.5); }, { passive: false });
+let idle;
+const wake = () => { document.body.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(() => document.body.classList.add('idle'), 2500); };
+document.addEventListener('mousemove', wake); wake();
+
+go((parseInt(location.hash.slice(1), 10) || 1) - 1);
+openNow = CH[ch].open;
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
