@@ -207,12 +207,14 @@ Deck.start({
     Deck.botones('par1', 'barra'),
     Deck.botones('par1', 'vista'),
     { title: 'Guion en Excel', notes: 'Haz cada punto en workbook/LCA.xlsm.',
-      html: `<div class="col"><div class="panel" data-step="1"><p class="big">1. Abrir <code>workbook/LCA.xlsm</code> → <b>Habilitar contenido</b> → hoja <b>1 Procesador</b></p></div>
+      html: `<div class="col lista"><div class="panel" data-step="1"><p class="big">1. Abrir <code>workbook/LCA.xlsm</code> → <b>Habilitar contenido</b> → hoja <b>1 Procesador</b></p></div>
         <div class="panel" data-step="2"><p class="big">2. <b>CARGAR EJEMPLO</b> (EJEMPLO SUMA, PC = 000h)</p></div>
-        <div class="panel" data-step="3"><p class="big">3. <b>PASO</b> dos veces: AX = 00h, CX = 05h</p></div>
-        <div class="panel" data-step="4"><p class="big">4. <b>PASO</b> en <code>ADD AX, CX</code>: seguir FETCH → DECODE → EXECUTE → STORE</p></div>
-        <div class="panel" data-step="5"><p class="big">5. <b>PASO</b> en <code>DEC CX</code> y en <code>JNZ</code>: ZF decide el salto</p></div>
-        <div class="panel" data-step="6"><p class="big">6. <b>EJECUTAR</b> hasta HLT: AX = BX = 0Fh, PC = 01Ch, ZF = 1; traza en <b>Logs</b></p></div></div>` },
+        <div class="panel" data-step="3"><p class="big">3. <b>PASO</b> (1.ª vez) en <code>MOV AX, #00h</code>: AX = 00h</p></div>
+        <div class="panel" data-step="4"><p class="big">4. <b>PASO</b> (2.ª vez) en <code>MOV CX, #05h</code>: CX = 05h</p></div>
+        <div class="panel" data-step="5"><p class="big">5. <b>PASO</b> en <code>ADD AX, CX</code>: seguir FETCH → DECODE → EXECUTE → STORE</p></div>
+        <div class="panel" data-step="6"><p class="big">6. <b>PASO</b> en <code>DEC CX</code>: CX = 04h</p></div>
+        <div class="panel" data-step="7"><p class="big">7. <b>PASO</b> en <code>JNZ</code>: ZF = 0, salta de vuelta a 008h</p></div>
+        <div class="panel" data-step="8"><p class="big">8. <b>EJECUTAR</b> hasta HLT: AX = BX = 0Fh, PC = 01Ch, ZF = 1; traza en <b>Logs</b></p></div></div>` },
     { title: 'Qué debe verse en cada paso', init: initTrace, notes: 'Úsalo como guía o muéstralo junto a Excel. JNZ vuelve a 008h mientras CX no sea cero.' },
     { title: 'Lo que acabamos de ver', notes: 'Cierre del video.',
       html: `<div class="col"><div class="panel" data-step="1"><p class="big">El <b>PC</b> avanzó de 4 en 4 y <b>saltó</b> con JNZ.</p></div>

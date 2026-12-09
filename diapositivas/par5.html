@@ -154,13 +154,20 @@ Deck.start({
         const draw = () => spans.forEach((s, k) => s.classList.toggle('hl', k === i));
         return { next() { if (i >= spans.length - 1) return false; i++; draw(); return true; }, prev() { if (i < 0) return false; i--; draw(); return true; }, enter() { i = -1; draw(); } };
       } },
-    { title: 'Guion en Excel', notes: 'Haz cada punto en workbook/LCA.xlsm y muestra la cola E0–E7h y el video E8–EFh.',
-      html: `<div class="col"><div class="panel" data-step="1"><p class="big">1. Hoja <b>5 Teclado y LCD</b> → <b>CARGAR ECO</b></p></div>
+    { title: 'Guion en Excel (1/2)', notes: 'Haz cada punto en workbook/LCA.xlsm y muestra la cola E0–E7h y el video E8–EFh.',
+      html: `<div class="col lista"><div class="panel" data-step="1"><p class="big">1. Hoja <b>5 Teclado y LCD</b> → <b>CARGAR ECO</b></p></div>
         <div class="panel" data-step="2"><p class="big">2. <b>EJECUTAR</b> con la cola vacía → <b>ESPERANDO TECLA (IN)</b>, PC = 008h</p></div>
         <div class="panel" data-step="3"><p class="big">3. <b>TECLEAR HOLA</b>: mirar la cola 48 4F 4C 41h</p></div>
-        <div class="panel" data-step="4"><p class="big">4. <b>PASO</b> en <code>IN</code> y <code>OUT</code>, luego <b>EJECUTAR</b>: teclado → AX → LCD</p></div>
-        <div class="panel" data-step="5"><p class="big">5. <b>TECLEAR PUNTO</b> y <b>EJECUTAR</b> → HLT, <code>[100h]</code> = 4 caracteres</p></div>
-        <div class="panel" data-step="6"><p class="big">6. <b>DETALLE v</b>, banda P13: <b>LLENAR (9)</b> → ocho aceptadas, la novena <b>KBD_FULL</b></p></div></div>` },
+        <div class="panel" data-step="4"><p class="big">4. <b>PASO</b> (1.ª vez) en <code>MOV BX, #2Eh</code>: BX = 2Eh, el punto</p></div>
+        <div class="panel" data-step="5"><p class="big">5. <b>PASO</b> (2.ª vez) en <code>MOV CX, #00h</code>: CX = 00h</p></div></div>` },
+    { title: 'Guion en Excel (2/2)', notes: 'Haz cada punto en workbook/LCA.xlsm y muestra la cola E0–E7h y el video E8–EFh.',
+      html: `<div class="col lista"><div class="panel" data-step="1"><p class="big">1. <b>PASO</b> (3.ª vez) en <code>IN AX</code>: la H (48h) pasa de la cola a AX</p></div>
+        <div class="panel" data-step="2"><p class="big">2. <b>PASO</b> (4.ª vez) en <code>CMP AX, BX</code>: no es el punto, ZF = 0</p></div>
+        <div class="panel" data-step="3"><p class="big">3. <b>PASO</b> (5.ª vez) en <code>JZ</code>: no salta</p></div>
+        <div class="panel" data-step="4"><p class="big">4. <b>PASO</b> (6.ª vez) en <code>OUT AX</code>: la H aparece en la primera celda de la LCD</p></div>
+        <div class="panel" data-step="5"><p class="big">5. <b>EJECUTAR</b>: sigue con O, L y A (teclado → AX → LCD)</p></div>
+        <div class="panel" data-step="6"><p class="big">6. <b>TECLEAR PUNTO</b> y <b>EJECUTAR</b> → HLT, <code>[100h]</code> = 4 caracteres</p></div>
+        <div class="panel" data-step="7"><p class="big">7. <b>DETALLE v</b>, banda P13: <b>LLENAR (9)</b> → ocho aceptadas, la novena <b>KBD_FULL</b></p></div></div>` },
     { title: 'Ensayo interactivo', init: initIO, notes: 'Úsalo para anticipar lo que se verá en Excel.' },
     { title: 'Comprobado', notes: 'Cierre del video.',
       html: `<div class="col"><div class="panel" data-step="1"><p class="big">La tecla quedó en la <b>cola en RAM</b> antes de que la CPU la leyera.</p></div>

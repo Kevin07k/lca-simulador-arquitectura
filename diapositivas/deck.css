@@ -156,3 +156,6 @@ kbd{font:700 17px Consolas,monospace;border:1px solid var(--line);border-bottom-
 .shotcard .lbl{display:block;color:var(--cy);font-size:15px;letter-spacing:3px;text-transform:uppercase}
 .shotcard .say2 b.lbl{color:var(--am)}
 .shotcard .say2{color:var(--txt)}
+.col.lista{gap:10px}
+.col.lista .panel{padding:11px 24px}
+.col.lista .big{font-size:26px;line-height:1.35}
