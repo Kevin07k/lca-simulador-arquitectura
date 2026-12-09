@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memoria virtual y Page Fault</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--line:#334155;--tx:#e2e8f0;--mu:#94a3b8;--ac:#a78bfa;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444;--cy:#38bdf8;--pu:#a78bfa}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#020617;color:var(--tx);font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow:hidden}
+#stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:center;transform:translate(-50%,-50%)}
+.slide{position:absolute;inset:0;background:radial-gradient(1200px 600px at 85% 0%,color-mix(in srgb,var(--ac) 14%,transparent),transparent 60%),var(--bg);border-radius:14px;padding:56px 72px;display:none;flex-direction:column;gap:22px;box-shadow:0 20px 60px #0008}
+.slide.on{display:flex;animation:in .35s ease}
+@keyframes in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.tag{font-size:15px;letter-spacing:.18em;text-transform:uppercase;color:var(--ac);font-weight:700}
+h1{font-size:64px;line-height:1.05;font-weight:800}
+h2{font-size:42px;font-weight:800}
+h3{font-size:24px;color:var(--ac);margin-bottom:8px}
+p,li{font-size:25px;line-height:1.45;color:var(--tx)}
+.mu{color:var(--mu)}
+ul{padding-left:28px;display:flex;flex-direction:column;gap:10px}
+li::marker{color:var(--ac)}
+b,strong{color:#fff}
+.hl{color:var(--ac);font-weight:700}
+.row{display:flex;gap:28px;align-items:stretch;flex:1;min-height:0}
+.col{flex:1;display:flex;flex-direction:column;gap:14px;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 24px}
+.big{font-size:30px}
+.center{align-items:center;justify-content:center;text-align:center}
+table{border-collapse:collapse;width:100%;font-size:22px}
+th,td{border-bottom:1px solid var(--line);padding:9px 12px;text-align:left}
+th{color:var(--ac);font-weight:700}
+code,.mono{font-family:Consolas,"Cascadia Code",monospace}
+pre{background:#0b1222;border:1px solid var(--line);border-radius:12px;padding:20px 24px;font-size:22px;line-height:1.5;overflow:hidden}
+.k{color:#f472b6}.f{color:#38bdf8}.s{color:#a3e635}.c{color:#64748b}.n{color:#fbbf24}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:16px;font-weight:700;margin:3px}
+.g{background:#14532d;color:#86efac}.a{background:#78350f;color:#fcd34d}.cy{background:#0c4a6e;color:#7dd3fc}.r{background:#7f1d1d;color:#fca5a5}.z{background:#334155;color:#94a3b8}.p{background:#4c1d95;color:#ddd6fe}
+.formula{font-size:30px;text-align:center;padding:18px;background:#0b1222;border-radius:12px;border:1px solid var(--line);font-family:Cambria,"Times New Roman",serif}
+svg text{font-family:"Segoe UI",system-ui,sans-serif}
+.foot{position:absolute;left:72px;right:72px;bottom:22px;display:flex;justify-content:space-between;font-size:15px;color:var(--mu)}
+#bar{position:fixed;left:0;bottom:0;height:4px;background:var(--ac);transition:width .3s}
+#notes{position:fixed;left:0;right:0;bottom:4px;background:#000d;color:#fde68a;font-size:18px;padding:12px 20px;display:none;line-height:1.4}
+#notes.on{display:block}
+#help{position:fixed;right:14px;top:10px;font-size:13px;color:#475569}
+.cover{justify-content:center}
+.cover h1{font-size:76px}
+.cover .sub{font-size:28px;color:var(--mu);max-width:900px}
+.steps{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.step{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;font-size:21px;flex:1;min-width:150px}
+.step b{display:block;color:var(--ac);font-size:16px;letter-spacing:.08em}
+.arrow{color:var(--ac);font-size:30px;font-weight:800}
+</style>
+</head>
+<body>
+<div id="stage">
+<section class="slide cover">
+
+<div class="tag">Arquitectura de computadoras · Simulador LCA</div>
+<h1>Memoria virtual<br>y Page Fault</h1>
+<p class="sub">Cómo cada programa cree tener toda la memoria para él, y qué pasa cuando lo que busca no está en RAM.</p>
+
+</section>
+<section class="slide ">
+
+<div class="tag">1 · La idea</div>
+<h2>Direcciones virtuales ≠ físicas</h2>
+<div class="steps">
+<div class="step center"><b>PROGRAMA</b>usa una dirección <span class="hl">virtual (VA)</span></div><span class="arrow">→</span>
+<div class="step center"><b>MMU</b>traduce con la <span class="hl">tabla de páginas</span></div><span class="arrow">→</span>
+<div class="step center"><b>RAM</b>recibe la dirección <span class="hl">física (PA)</span></div>
+</div>
+<div class="row">
+<div class="col card"><h3>🔒 Aislamiento</h3><p>Un programa no puede tocar la memoria de otro.</p></div>
+<div class="col card"><h3>📦 Más espacio</h3><p>Se puede usar más memoria de la que hay en RAM: el resto vive en disco (<b>swap</b>).</p></div>
+</div>
+
+</section>
+<section class="slide ">
+
+<div class="tag">2 · Páginas y marcos</div>
+<h2>Se corta la memoria en bloques iguales</h2>
+<div class="row">
+<div class="col">
+<ul>
+<li><b>Página</b>: bloque de memoria virtual.</li>
+<li><b>Marco (frame)</b>: bloque de RAM del mismo tamaño.</li>
+<li>En LCA: VA de <b>9 bits</b> = 512 B = <b>16 páginas</b> de 32 B.</li>
+<li>RAM de 256 B = 8 marcos; <b>PFN 0–6</b> para programas, PFN 7 reservado a E/S.</li>
+</ul>
+</div>
+<div class="col center">
+<svg viewBox="0 0 440 300" width="440">
+<text x="70" y="20" text-anchor="middle" fill="#94a3b8" font-size="15" font-weight="700">Virtual (16)</text>
+<text x="370" y="20" text-anchor="middle" fill="#94a3b8" font-size="15" font-weight="700">RAM (8)</text>
+<g font-size="12" fill="#e2e8f0" text-anchor="middle">
+<rect x="20" y="30" width="100" height="14" rx="3" fill="#7c3aed" stroke="#475569"/><text x="70" y="41">VPN 0</text><rect x="20" y="46" width="100" height="14" rx="3" fill="#1e293b" stroke="#475569"/><text x="70" y="57">VPN 1</text><rect x="20" y="62" width="100" height="14" rx="3" fill="#1e293b" stroke="#475569"/><text x="70" y="73">VPN 2</text><rect x="20" y="78" width="100" height="14" rx="3" fill="#1e293b" stroke="#475569"/><text x="70" y="89">VPN 3</text><rect x="20" y="94" width="100" height="14" rx="3" fill="#1e293b" stroke="#475569"/><text x="70" y="105">VPN 4</text><rect x="20" y="110" width="100" height="14" rx="3" fill="#1e293b" stroke="#475569"/><text x="70" y="121">VPN 5</text><rect x="20" y="126" width="100" height="14" rx="3" fill="#1e293b" stroke="#475569"/><text x="70" y="137">VPN 6</text><rect x="20" y="142" width="100" height="14" rx="3" fill="#1e293b" stroke="#475569"/><text x="70" y="153">VPN 7</text><rect x="20" y="158" width="100" height="14" rx="3" fill="#7c3aed" stroke="#475569"/><text x="70" y="169">VPN 8</text><rect x="20" y="174" width="100" height="14" rx="3" fill="#7c3aed" stroke="#475569"/><text x="70" y="185">VPN 9</text><rect x="20" y="190" width="100" height="14" rx="3" fill="#1e293b" stroke="#475569"/><text x="70" y="201">VPN 10</text><rect x="20" y="206" width="100" height="14" rx="3" fill="#1e293b" stroke="#475569"/><text x="70" y="217">VPN 11</text><rect x="20" y="222" width="100" height="14" rx="3" fill="#1e293b" stroke="#475569"/><text x="70" y="233">VPN 12</text><rect x="20" y="238" width="100" height="14" rx="3" fill="#1e293b" stroke="#475569"/><text x="70" y="249">VPN 13</text><rect x="20" y="254" width="100" height="14" rx="3" fill="#1e293b" stroke="#475569"/><text x="70" y="265">VPN 14</text><rect x="20" y="270" width="100" height="14" rx="3" fill="#334155" stroke="#475569"/><text x="70" y="281">VPN 15</text><rect x="320" y="40" width="100" height="26" rx="4" fill="#7c3aed" stroke="#475569"/><text x="370" y="58">PFN 0</text><rect x="320" y="70" width="100" height="26" rx="4" fill="#7c3aed" stroke="#475569"/><text x="370" y="88">PFN 1</text><rect x="320" y="100" width="100" height="26" rx="4" fill="#7c3aed" stroke="#475569"/><text x="370" y="118">PFN 2</text><rect x="320" y="130" width="100" height="26" rx="4" fill="#1e293b" stroke="#475569"/><text x="370" y="148">PFN 3</text><rect x="320" y="160" width="100" height="26" rx="4" fill="#1e293b" stroke="#475569"/><text x="370" y="178">PFN 4</text><rect x="320" y="190" width="100" height="26" rx="4" fill="#1e293b" stroke="#475569"/><text x="370" y="208">PFN 5</text><rect x="320" y="220" width="100" height="26" rx="4" fill="#1e293b" stroke="#475569"/><text x="370" y="238">PFN 6</text><rect x="320" y="250" width="100" height="26" rx="4" fill="#334155" stroke="#475569"/><text x="370" y="268">PFN 7 E/S</text>
+</g>
+<g stroke="#a78bfa" stroke-width="2" fill="none"><path d="M120 37 C220 37 220 53 320 53"/><path d="M120 165 C220 165 220 83 320 83"/><path d="M120 181 C220 181 220 113 320 113"/></g>
+<text x="220" y="290" text-anchor="middle" fill="#94a3b8" font-size="14">Las demás páginas están en disco</text>
+</svg>
+</div>
+</div>
+
+</section>
+<section class="slide ">
+
+<div class="tag">3 · Traducción</div>
+<h2>VA → PA en 3 pasos</h2>
+<div class="formula">VPN = VA ÷ 32 &nbsp;·&nbsp; offset = VA mod 32 &nbsp;·&nbsp; PA = PFN × 32 + offset</div>
+<div class="row">
+<div class="col card"><h3>Ejemplo LCA: VA = 300 (12Ch)</h3>
+<p>VPN = 300 ÷ 32 = <b>9</b>, offset = <b>12</b></p>
+<p>Tabla: VPN 9 → <b>PFN 2</b></p>
+<p class="big">PA = 2 × 32 + 12 = <span class="hl">76 (4Ch)</span></p></div>
+<div class="col card"><h3>Entrada de la tabla (PTE)</h3>
+<table><tr><td class="mono">P</td><td>¿está en RAM?</td></tr><tr><td class="mono">PFN</td><td>marco donde está</td></tr><tr><td class="mono">R</td><td>referenciada (usada)</td></tr><tr><td class="mono">D</td><td>dirty (modificada)</td></tr></table></div>
+</div>
+
+</section>
+<section class="slide ">
+
+<div class="tag">4 · Page Fault</div>
+<h2>¿Y si la página no está en RAM?</h2>
+<p>Si <span class="mono">P = 0</span>, la MMU lanza un <span class="pill r">PAGE_FAULT</span>. El sistema lo atiende:</p>
+<div class="steps">
+<div class="step"><b>1</b>Elegir un marco libre… o una <b>víctima</b></div><span class="arrow">→</span>
+<div class="step"><b>2</b>Si la víctima está <span class="hl">dirty</span>, guardarla en swap</div><span class="arrow">→</span>
+<div class="step"><b>3</b>Cargar los 32 B de la página desde swap</div><span class="arrow">→</span>
+<div class="step"><b>4</b>Actualizar la tabla y <b>reintentar</b> la instrucción</div>
+</div>
+<p class="mu">No es un error del programa: es un evento normal y recuperable. Pero es <b>caro</b> (ir a disco).</p>
+
+</section>
+<section class="slide ">
+
+<div class="tag">5 · ¿A quién expulsar?</div>
+<h2>Algoritmo CLOCK (segunda oportunidad)</h2>
+<div class="row">
+<div class="col center"><svg viewBox="0 0 360 340" width="360"><circle cx="180" cy="50" r="34" fill="#1e293b" stroke="#ef4444" stroke-width="4"/><text x="180" y="48" text-anchor="middle" fill="#e2e8f0" font-size="15" font-weight="700">PFN0</text><text x="180" y="67" text-anchor="middle" fill="#ef4444" font-size="13" font-weight="700">ref=0</text><circle cx="274" cy="95" r="34" fill="#1e293b" stroke="#22c55e" stroke-width="4"/><text x="274" y="93" text-anchor="middle" fill="#e2e8f0" font-size="15" font-weight="700">PFN1</text><text x="274" y="112" text-anchor="middle" fill="#22c55e" font-size="13" font-weight="700">ref=1</text><circle cx="297" cy="197" r="34" fill="#1e293b" stroke="#22c55e" stroke-width="4"/><text x="297" y="195" text-anchor="middle" fill="#e2e8f0" font-size="15" font-weight="700">PFN2</text><text x="297" y="214" text-anchor="middle" fill="#22c55e" font-size="13" font-weight="700">ref=1</text><circle cx="232" cy="278" r="34" fill="#1e293b" stroke="#22c55e" stroke-width="4"/><text x="232" y="276" text-anchor="middle" fill="#e2e8f0" font-size="15" font-weight="700">PFN3</text><text x="232" y="295" text-anchor="middle" fill="#22c55e" font-size="13" font-weight="700">ref=1</text><circle cx="128" cy="278" r="34" fill="#1e293b" stroke="#22c55e" stroke-width="4"/><text x="128" y="276" text-anchor="middle" fill="#e2e8f0" font-size="15" font-weight="700">PFN4</text><text x="128" y="295" text-anchor="middle" fill="#22c55e" font-size="13" font-weight="700">ref=1</text><circle cx="63" cy="197" r="34" fill="#1e293b" stroke="#22c55e" stroke-width="4"/><text x="63" y="195" text-anchor="middle" fill="#e2e8f0" font-size="15" font-weight="700">PFN5</text><text x="63" y="214" text-anchor="middle" fill="#22c55e" font-size="13" font-weight="700">ref=1</text><circle cx="86" cy="95" r="34" fill="#1e293b" stroke="#22c55e" stroke-width="4"/><text x="86" y="93" text-anchor="middle" fill="#e2e8f0" font-size="15" font-weight="700">PFN6</text><text x="86" y="112" text-anchor="middle" fill="#22c55e" font-size="13" font-weight="700">ref=1</text><line x1="180" y1="170" x2="180" y2="72" stroke="#f59e0b" stroke-width="6" stroke-linecap="round"/><circle cx="180" cy="170" r="8" fill="#f59e0b"/></svg></div>
+<div class="col">
+<ul>
+<li>Una aguja recorre los marcos en círculo.</li>
+<li>Si <span class="mono">ref = 1</span>: lo pone en 0 y <b>le da otra oportunidad</b>.</li>
+<li>Si <span class="mono">ref = 0</span>: <span class="hl">ese marco es la víctima</span>.</li>
+<li>Aproxima a LRU (el menos usado recientemente) con 1 bit.</li>
+</ul>
+</div>
+</div>
+
+</section>
+<section class="slide ">
+
+<div class="tag">6 · En el simulador LCA</div>
+<h2>Demo de 10 pasos</h2>
+<table>
+<tr><th>Paso</th><th>Pedido</th><th>Resultado</th></tr>
+<tr><td>1–7</td><td class="mono">FETCH VPN0, ST VPN8 (AX=A5h), READ VPN9–13</td><td>7 faults → los 7 marcos llenos</td></tr>
+<tr><td>8</td><td class="mono">READ VPN14</td><td>CLOCK expulsa VPN0 (limpia)</td></tr>
+<tr><td>9</td><td class="mono">FETCH VPN0</td><td>expulsa VPN8 <span class="pill a">dirty</span> → <b>32 B al swap</b></td></tr>
+<tr><td>10</td><td class="mono">READ VPN8</td><td>vuelve a cargarse y devuelve <span class="hl">A5h</span> ✔</td></tr>
+</table>
+<p>Total: <b>10</b> page faults · <b>3</b> expulsiones · <b>1</b> writeback. <span class="mu">Antes de reusar un marco, sus líneas de caché se invalidan.</span></p>
+
+</section>
+<section class="slide ">
+
+<div class="tag">Resumen</div>
+<h2>En 4 ideas</h2>
+<ul>
+<li>El programa usa direcciones <b>virtuales</b>; la <b>MMU</b> las traduce a físicas.</li>
+<li>Memoria cortada en <b>páginas</b> (virtual) y <b>marcos</b> (RAM): <span class="mono">PA = PFN×32 + offset</span>.</li>
+<li><span class="pill r">PAGE_FAULT</span>: la página no está → se carga desde swap y se reintenta.</li>
+<li><b>CLOCK</b> elige la víctima; si está <span class="hl">dirty</span> se guarda antes.</li>
+</ul>
+
+</section>
+</div>
+<div id="bar"></div>
+<div id="notes"></div>
+<div id="help">← → / clic: navegar · F: pantalla completa</div>
+<script>
+const S=[...document.querySelectorAll('.slide')],bar=document.getElementById('bar'),nt=document.getElementById('notes'),st=document.getElementById('stage');let i=0;
+S.forEach((s,k)=>{const f=document.createElement('div');f.className='foot';f.innerHTML='<span>Memoria virtual y Page Fault — Simulador LCA</span><span>'+(k+1)+' / '+S.length+'</span>';s.appendChild(f)});
+function go(n){i=Math.max(0,Math.min(S.length-1,n));S.forEach((s,k)=>s.classList.toggle('on',k===i));bar.style.width=((i+1)/S.length*100)+'%';location.hash=i+1}
+function fit(){const k=Math.min(innerWidth/1280,innerHeight/720)*.98;st.style.transform='translate(-50%,-50%) scale('+k+')'}
+addEventListener('resize',fit);fit();
+addEventListener('keydown',e=>{if(['ArrowRight','PageDown',' ','Enter'].includes(e.key))go(i+1);else if(['ArrowLeft','PageUp','Backspace'].includes(e.key))go(i-1);else if(e.key==='Home')go(0);else if(e.key==='End')go(S.length-1);else if(e.key.toLowerCase()==='f'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}});
+addEventListener('click',e=>{e.clientX>innerWidth/3?go(i+1):go(i-1)});
+go((parseInt(location.hash.slice(1))||1)-1);
+</script>
+</body>
+</html>

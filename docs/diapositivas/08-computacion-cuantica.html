@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Computación cuántica y Qiskit</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--line:#334155;--tx:#e2e8f0;--mu:#94a3b8;--ac:#f472b6;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444;--cy:#38bdf8;--pu:#a78bfa}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#020617;color:var(--tx);font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow:hidden}
+#stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:center;transform:translate(-50%,-50%)}
+.slide{position:absolute;inset:0;background:radial-gradient(1200px 600px at 85% 0%,color-mix(in srgb,var(--ac) 14%,transparent),transparent 60%),var(--bg);border-radius:14px;padding:56px 72px;display:none;flex-direction:column;gap:22px;box-shadow:0 20px 60px #0008}
+.slide.on{display:flex;animation:in .35s ease}
+@keyframes in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.tag{font-size:15px;letter-spacing:.18em;text-transform:uppercase;color:var(--ac);font-weight:700}
+h1{font-size:64px;line-height:1.05;font-weight:800}
+h2{font-size:42px;font-weight:800}
+h3{font-size:24px;color:var(--ac);margin-bottom:8px}
+p,li{font-size:25px;line-height:1.45;color:var(--tx)}
+.mu{color:var(--mu)}
+ul{padding-left:28px;display:flex;flex-direction:column;gap:10px}
+li::marker{color:var(--ac)}
+b,strong{color:#fff}
+.hl{color:var(--ac);font-weight:700}
+.row{display:flex;gap:28px;align-items:stretch;flex:1;min-height:0}
+.col{flex:1;display:flex;flex-direction:column;gap:14px;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 24px}
+.big{font-size:30px}
+.center{align-items:center;justify-content:center;text-align:center}
+table{border-collapse:collapse;width:100%;font-size:22px}
+th,td{border-bottom:1px solid var(--line);padding:9px 12px;text-align:left}
+th{color:var(--ac);font-weight:700}
+code,.mono{font-family:Consolas,"Cascadia Code",monospace}
+pre{background:#0b1222;border:1px solid var(--line);border-radius:12px;padding:20px 24px;font-size:22px;line-height:1.5;overflow:hidden}
+.k{color:#f472b6}.f{color:#38bdf8}.s{color:#a3e635}.c{color:#64748b}.n{color:#fbbf24}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:16px;font-weight:700;margin:3px}
+.g{background:#14532d;color:#86efac}.a{background:#78350f;color:#fcd34d}.cy{background:#0c4a6e;color:#7dd3fc}.r{background:#7f1d1d;color:#fca5a5}.z{background:#334155;color:#94a3b8}.p{background:#4c1d95;color:#ddd6fe}
+.formula{font-size:30px;text-align:center;padding:18px;background:#0b1222;border-radius:12px;border:1px solid var(--line);font-family:Cambria,"Times New Roman",serif}
+svg text{font-family:"Segoe UI",system-ui,sans-serif}
+.foot{position:absolute;left:72px;right:72px;bottom:22px;display:flex;justify-content:space-between;font-size:15px;color:var(--mu)}
+#bar{position:fixed;left:0;bottom:0;height:4px;background:var(--ac);transition:width .3s}
+#notes{position:fixed;left:0;right:0;bottom:4px;background:#000d;color:#fde68a;font-size:18px;padding:12px 20px;display:none;line-height:1.4}
+#notes.on{display:block}
+#help{position:fixed;right:14px;top:10px;font-size:13px;color:#475569}
+.cover{justify-content:center}
+.cover h1{font-size:76px}
+.cover .sub{font-size:28px;color:var(--mu);max-width:900px}
+.steps{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.step{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;font-size:21px;flex:1;min-width:150px}
+.step b{display:block;color:var(--ac);font-size:16px;letter-spacing:.08em}
+.arrow{color:var(--ac);font-size:30px;font-weight:800}
+</style>
+</head>
+<body>
+<div id="stage">
+<section class="slide cover">
+
+<div class="tag">Arquitectura de computadoras · Equipo LCA</div>
+<h1>Computación cuántica<br>y Qiskit</h1>
+<p class="sub">Del bit al qubit, y nuestro primer circuito: el estado de Bell en Python.</p>
+
+</section>
+<section class="slide ">
+
+<div class="tag">1 · Bit vs qubit</div>
+<h2>De 0 o 1… a ambos con amplitudes</h2>
+<div class="row">
+<div class="col card center"><h3>Bit clásico</h3><p class="big mono">0 &nbsp;o&nbsp; 1</p><p class="mu">Siempre uno de los dos.</p></div>
+<div class="col card center"><h3>Qubit</h3><p class="big" style="font-family:Cambria,serif">|ψ⟩ = α|0⟩ + β|1⟩</p><p style="font-family:Cambria,serif">|α|² + |β|² = 1</p><p class="mu">|α|² y |β|² son las probabilidades de medir 0 o 1.</p></div>
+</div>
+<div class="card"><p>Con <b>n</b> qubits el estado tiene <span class="hl">2ⁿ amplitudes</span>: 30 qubits ≈ mil millones de números.</p></div>
+
+</section>
+<section class="slide ">
+
+<div class="tag">2 · Medir</div>
+<h2>Medir destruye la superposición</h2>
+<div class="row">
+<div class="col">
+<ul>
+<li>Al medir sale <b>un solo</b> resultado, con probabilidad |amplitud|².</li>
+<li>El estado <span class="hl">colapsa</span>: la superposición se pierde.</li>
+<li>No se puede copiar un estado desconocido (<b>no clonación</b>).</li>
+<li>Por eso se repite el circuito muchas veces (<b>shots</b>) y se mira el <b>histograma</b>.</li>
+</ul>
+</div>
+<div class="col center">
+<svg viewBox="0 0 380 260" width="380">
+<circle cx="90" cy="120" r="70" fill="none" stroke="var(--ac)" stroke-width="3"/>
+<text x="90" y="112" text-anchor="middle" fill="#e2e8f0" font-size="18" font-weight="700">α|0⟩ + β|1⟩</text>
+<text x="90" y="138" text-anchor="middle" fill="#94a3b8" font-size="14">superposición</text>
+<text x="200" y="126" text-anchor="middle" fill="#f59e0b" font-size="34" font-weight="800">→</text>
+<text x="200" y="160" text-anchor="middle" fill="#f59e0b" font-size="14">medir</text>
+<rect x="250" y="50" width="100" height="56" rx="10" fill="#1e293b" stroke="#22c55e" stroke-width="2"/><text x="300" y="85" text-anchor="middle" fill="#e2e8f0" font-size="20" font-weight="700">0  (|α|²)</text>
+<rect x="250" y="136" width="100" height="56" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/><text x="300" y="171" text-anchor="middle" fill="#e2e8f0" font-size="20" font-weight="700">1  (|β|²)</text>
+</svg>
+</div>
+</div>
+
+</section>
+<section class="slide ">
+
+<div class="tag">3 · Compuertas</div>
+<h2>Operaciones reversibles</h2>
+<table>
+<tr><th>Compuerta</th><th>Qué hace</th></tr>
+<tr><td><span class="pill cy">X</span></td><td>NOT cuántico: |0⟩ ↔ |1⟩</td></tr>
+<tr><td><span class="pill p">H</span> Hadamard</td><td>Crea superposición: |0⟩ → (|0⟩ + |1⟩)/√2 &nbsp;→ 50 % / 50 %</td></tr>
+<tr><td><span class="pill g">CNOT</span></td><td>Dos qubits: invierte el <b>objetivo</b> si el <b>control</b> vale 1</td></tr>
+</table>
+<div class="card"><p>Toda compuerta es una matriz <b>unitaria</b>: conserva la probabilidad y es <span class="hl">reversible</span>. Solo la medición es irreversible.</p></div>
+
+</section>
+<section class="slide ">
+
+<div class="tag">4 · Entrelazamiento</div>
+<h2>El estado de Bell</h2>
+<div class="row">
+<div class="col center">
+<svg viewBox="0 0 520 220" width="520">
+<text x="20" y="66" fill="#e2e8f0" font-size="20" font-weight="700">q0 |0⟩</text>
+<text x="20" y="156" fill="#e2e8f0" font-size="20" font-weight="700">q1 |0⟩</text>
+<line x1="100" y1="60" x2="500" y2="60" stroke="#94a3b8" stroke-width="3"/>
+<line x1="100" y1="150" x2="500" y2="150" stroke="#94a3b8" stroke-width="3"/>
+<rect x="140" y="36" width="50" height="48" rx="6" fill="#4c1d95" stroke="#a78bfa" stroke-width="2"/><text x="165" y="68" text-anchor="middle" fill="#fff" font-size="22" font-weight="800">H</text>
+<circle cx="270" cy="60" r="9" fill="#22c55e"/><line x1="270" y1="60" x2="270" y2="150" stroke="#22c55e" stroke-width="3"/>
+<circle cx="270" cy="150" r="18" fill="none" stroke="#22c55e" stroke-width="3"/><line x1="252" y1="150" x2="288" y2="150" stroke="#22c55e" stroke-width="3"/><line x1="270" y1="132" x2="270" y2="168" stroke="#22c55e" stroke-width="3"/>
+<line x1="340" y1="20" x2="340" y2="190" stroke="#475569" stroke-dasharray="5 5" stroke-width="2"/>
+<rect x="390" y="36" width="56" height="48" rx="6" fill="#1e293b" stroke="#f59e0b" stroke-width="2"/><text x="418" y="67" text-anchor="middle" fill="#f59e0b" font-size="16" font-weight="800">MED</text>
+<rect x="390" y="126" width="56" height="48" rx="6" fill="#1e293b" stroke="#f59e0b" stroke-width="2"/><text x="418" y="157" text-anchor="middle" fill="#f59e0b" font-size="16" font-weight="800">MED</text>
+<text x="165" y="210" text-anchor="middle" fill="#94a3b8" font-size="14">superposición</text>
+<text x="270" y="210" text-anchor="middle" fill="#94a3b8" font-size="14">entrelaza</text>
+</svg>
+<div class="formula">|Φ⁺⟩ = ( |00⟩ + |11⟩ ) / √2</div>
+</div>
+<div class="col">
+<ul>
+<li>Cada qubit, solo, da 0 o 1 <b>al azar</b>.</li>
+<li>Pero los dos <span class="hl">siempre coinciden</span>: 00 o 11, nunca 01 ni 10.</li>
+<li>El estado no se puede separar en dos qubits independientes.</li>
+</ul>
+</div>
+</div>
+
+</section>
+<section class="slide ">
+
+<div class="tag">5 · Qiskit</div>
+<h2>El circuito en Python</h2>
+<pre><span class="k">from</span> qiskit <span class="k">import</span> QuantumCircuit, transpile
+<span class="k">from</span> qiskit_aer <span class="k">import</span> AerSimulator
+
+qc = <span class="f">QuantumCircuit</span>(<span class="n">2</span>, <span class="n">2</span>)        <span class="c"># 2 qubits, 2 bits clásicos</span>
+qc.<span class="f">h</span>(<span class="n">0</span>)                         <span class="c"># superposición en q0</span>
+qc.<span class="f">cx</span>(<span class="n">0</span>, <span class="n">1</span>)                     <span class="c"># CNOT: entrelaza</span>
+qc.<span class="f">measure</span>([<span class="n">0</span>, <span class="n">1</span>], [<span class="n">0</span>, <span class="n">1</span>])
+
+sim = <span class="f">AerSimulator</span>()
+res = sim.<span class="f">run</span>(<span class="f">transpile</span>(qc, sim), shots=<span class="n">1024</span>).<span class="f">result</span>()
+<span class="f">print</span>(res.<span class="f">get_counts</span>())         <span class="c"># {'00': ~512, '11': ~512}</span></pre>
+<p class="mu">Qiskit es el SDK de IBM. Archivo del proyecto: <span class="mono">quantum/bell.py</span></p>
+
+</section>
+<section class="slide ">
+
+<div class="tag">6 · Resultado</div>
+<h2>1024 shots (semilla 131)</h2>
+<div class="row">
+<div class="col center">
+<svg viewBox="0 0 460 300" width="460">
+<line x1="50" y1="250" x2="440" y2="250" stroke="#475569" stroke-width="2"/>
+<rect x="75" y="58" width="70" height="192" fill="#38bdf8" rx="4"/><text x="110" y="48" text-anchor="middle" fill="#e2e8f0" font-size="18" font-weight="700">492</text>
+<rect x="170" y="249" width="70" height="1" fill="#38bdf8"/><text x="205" y="240" text-anchor="middle" fill="#e2e8f0" font-size="18" font-weight="700">0</text>
+<rect x="265" y="249" width="70" height="1" fill="#38bdf8"/><text x="300" y="240" text-anchor="middle" fill="#e2e8f0" font-size="18" font-weight="700">0</text>
+<rect x="360" y="42" width="70" height="208" fill="#38bdf8" rx="4"/><text x="395" y="32" text-anchor="middle" fill="#e2e8f0" font-size="18" font-weight="700">532</text>
+<g fill="#94a3b8" font-size="18" text-anchor="middle" font-weight="700"><text x="110" y="278">00</text><text x="205" y="278">01</text><text x="300" y="278">10</text><text x="395" y="278">11</text></g>
+</svg>
+</div>
+<div class="col">
+<ul>
+<li>Ideal: <b>50 %</b> 00 y <b>50 %</b> 11.</li>
+<li>Medido: 48 % / 52 % → variación normal del muestreo (±16).</li>
+<li>01 y 10 = <b>0</b>: su amplitud es exactamente cero.</li>
+<li>En hardware real aparecerían unos pocos por <span class="hl">ruido</span>.</li>
+</ul>
+</div>
+</div>
+
+</section>
+<section class="slide ">
+
+<div class="tag">7 · Hardware y Von Neumann</div>
+<h2>La QPU es un coprocesador</h2>
+<div class="row">
+<div class="col">
+<table>
+<tr><th></th><th>LCA (Von Neumann)</th><th>Cuántico</th></tr>
+<tr><td>Dato</td><td>bits, registros</td><td>qubits, 2ⁿ amplitudes</td></tr>
+<tr><td>Programa</td><td>PC, fetch-decode-execute</td><td>secuencia de compuertas</td></tr>
+<tr><td>Copiar</td><td><span class="mono">MOV</span> libre</td><td>prohibido</td></tr>
+<tr><td>Leer</td><td>no destruye</td><td>colapsa</td></tr>
+</table>
+</div>
+<div class="col">
+<div class="card"><p>Qubits superconductores a <b>10–15 mK</b> (más frío que el espacio).</p></div>
+<div class="card"><p>La <b>CPU clásica</b> con Python + Qiskit prepara el circuito, envía pulsos y recibe los bits.</p></div>
+</div>
+</div>
+
+</section>
+<section class="slide ">
+
+<div class="tag">Resumen</div>
+<h2>En 4 ideas</h2>
+<ul>
+<li><b>Qubit</b>: superposición α|0⟩ + β|1⟩; medir da un solo valor.</li>
+<li><b>H</b> crea superposición, <b>CNOT</b> crea entrelazamiento.</li>
+<li><b>Bell</b>: los dos qubits siempre coinciden → 00 o 11.</li>
+<li><b>Qiskit</b>: se programa en Python y se ejecuta con muchos <i>shots</i>.</li>
+</ul>
+
+</section>
+</div>
+<div id="bar"></div>
+<div id="notes"></div>
+<div id="help">← → / clic: navegar · F: pantalla completa</div>
+<script>
+const S=[...document.querySelectorAll('.slide')],bar=document.getElementById('bar'),nt=document.getElementById('notes'),st=document.getElementById('stage');let i=0;
+S.forEach((s,k)=>{const f=document.createElement('div');f.className='foot';f.innerHTML='<span>Computación cuántica y Qiskit — Equipo LCA</span><span>'+(k+1)+' / '+S.length+'</span>';s.appendChild(f)});
+function go(n){i=Math.max(0,Math.min(S.length-1,n));S.forEach((s,k)=>s.classList.toggle('on',k===i));bar.style.width=((i+1)/S.length*100)+'%';location.hash=i+1}
+function fit(){const k=Math.min(innerWidth/1280,innerHeight/720)*.98;st.style.transform='translate(-50%,-50%) scale('+k+')'}
+addEventListener('resize',fit);fit();
+addEventListener('keydown',e=>{if(['ArrowRight','PageDown',' ','Enter'].includes(e.key))go(i+1);else if(['ArrowLeft','PageUp','Backspace'].includes(e.key))go(i-1);else if(e.key==='Home')go(0);else if(e.key==='End')go(S.length-1);else if(e.key.toLowerCase()==='f'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}});
+addEventListener('click',e=>{e.clientX>innerWidth/3?go(i+1):go(i-1)});
+go((parseInt(location.hash.slice(1))||1)-1);
+</script>
+</body>
+</html>

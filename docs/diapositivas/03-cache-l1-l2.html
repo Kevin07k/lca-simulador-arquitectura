@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caché L1 y L2</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--line:#334155;--tx:#e2e8f0;--mu:#94a3b8;--ac:#38bdf8;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444;--cy:#38bdf8;--pu:#a78bfa}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#020617;color:var(--tx);font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow:hidden}
+#stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:center;transform:translate(-50%,-50%)}
+.slide{position:absolute;inset:0;background:radial-gradient(1200px 600px at 85% 0%,color-mix(in srgb,var(--ac) 14%,transparent),transparent 60%),var(--bg);border-radius:14px;padding:56px 72px;display:none;flex-direction:column;gap:22px;box-shadow:0 20px 60px #0008}
+.slide.on{display:flex;animation:in .35s ease}
+@keyframes in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.tag{font-size:15px;letter-spacing:.18em;text-transform:uppercase;color:var(--ac);font-weight:700}
+h1{font-size:64px;line-height:1.05;font-weight:800}
+h2{font-size:42px;font-weight:800}
+h3{font-size:24px;color:var(--ac);margin-bottom:8px}
+p,li{font-size:25px;line-height:1.45;color:var(--tx)}
+.mu{color:var(--mu)}
+ul{padding-left:28px;display:flex;flex-direction:column;gap:10px}
+li::marker{color:var(--ac)}
+b,strong{color:#fff}
+.hl{color:var(--ac);font-weight:700}
+.row{display:flex;gap:28px;align-items:stretch;flex:1;min-height:0}
+.col{flex:1;display:flex;flex-direction:column;gap:14px;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 24px}
+.big{font-size:30px}
+.center{align-items:center;justify-content:center;text-align:center}
+table{border-collapse:collapse;width:100%;font-size:22px}
+th,td{border-bottom:1px solid var(--line);padding:9px 12px;text-align:left}
+th{color:var(--ac);font-weight:700}
+code,.mono{font-family:Consolas,"Cascadia Code",monospace}
+pre{background:#0b1222;border:1px solid var(--line);border-radius:12px;padding:20px 24px;font-size:22px;line-height:1.5;overflow:hidden}
+.k{color:#f472b6}.f{color:#38bdf8}.s{color:#a3e635}.c{color:#64748b}.n{color:#fbbf24}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:16px;font-weight:700;margin:3px}
+.g{background:#14532d;color:#86efac}.a{background:#78350f;color:#fcd34d}.cy{background:#0c4a6e;color:#7dd3fc}.r{background:#7f1d1d;color:#fca5a5}.z{background:#334155;color:#94a3b8}.p{background:#4c1d95;color:#ddd6fe}
+.formula{font-size:30px;text-align:center;padding:18px;background:#0b1222;border-radius:12px;border:1px solid var(--line);font-family:Cambria,"Times New Roman",serif}
+svg text{font-family:"Segoe UI",system-ui,sans-serif}
+.foot{position:absolute;left:72px;right:72px;bottom:22px;display:flex;justify-content:space-between;font-size:15px;color:var(--mu)}
+#bar{position:fixed;left:0;bottom:0;height:4px;background:var(--ac);transition:width .3s}
+#notes{position:fixed;left:0;right:0;bottom:4px;background:#000d;color:#fde68a;font-size:18px;padding:12px 20px;display:none;line-height:1.4}
+#notes.on{display:block}
+#help{position:fixed;right:14px;top:10px;font-size:13px;color:#475569}
+.cover{justify-content:center}
+.cover h1{font-size:76px}
+.cover .sub{font-size:28px;color:var(--mu);max-width:900px}
+.steps{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.step{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;font-size:21px;flex:1;min-width:150px}
+.step b{display:block;color:var(--ac);font-size:16px;letter-spacing:.08em}
+.arrow{color:var(--ac);font-size:30px;font-weight:800}
+</style>
+</head>
+<body>
+<div id="stage">
+<section class="slide cover">
+
+<div class="tag">Arquitectura de computadoras · Simulador LCA</div>
+<h1>Caché L1 y L2</h1>
+<p class="sub">Por qué la CPU guarda copias pequeñas y rápidas de la memoria, y cómo decide si un dato ya está ahí.</p>
+
+</section>
+<section class="slide ">
+
+<div class="tag">1 · El problema</div>
+<h2>La CPU es rápida, la RAM es lenta</h2>
+<div class="row">
+<div class="col">
+<ul>
+<li>Un núcleo ejecuta una instrucción en <b>&lt; 1 ns</b>.</li>
+<li>Ir a la RAM cuesta <b>~100 ciclos</b>.</li>
+<li>Sin caché, la CPU pasaría casi todo el tiempo <span class="hl">esperando</span>.</li>
+<li>Solución: una <b>jerarquía</b> de memorias, de pequeña y rápida a grande y lenta.</li>
+</ul>
+</div>
+<div class="col center">
+<svg viewBox="0 0 440 340" width="440">
+<polygon points="220,10 270,70 170,70" fill="#2563eb"/><text x="220" y="58" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">Reg.</text>
+<polygon points="170,74 270,74 310,134 130,134" fill="#3b82f6"/><text x="220" y="110" text-anchor="middle" fill="#fff" font-size="18" font-weight="800">L1</text>
+<polygon points="130,138 310,138 350,198 90,198" fill="#60a5fa"/><text x="220" y="174" text-anchor="middle" fill="#0f172a" font-size="18" font-weight="800">L2</text>
+<polygon points="90,202 350,202 390,262 50,262" fill="#93c5fd"/><text x="220" y="238" text-anchor="middle" fill="#0f172a" font-size="18" font-weight="800">RAM</text>
+<polygon points="50,266 390,266 430,326 10,326" fill="#bfdbfe"/><text x="220" y="302" text-anchor="middle" fill="#0f172a" font-size="18" font-weight="800">Disco / swap</text>
+<text x="10" y="20" fill="#22c55e" font-size="14" font-weight="700">↑ rápido, pequeño, caro</text>
+<text x="300" y="20" fill="#f59e0b" font-size="14" font-weight="700">↓ lento, grande</text>
+</svg>
+</div>
+</div>
+
+</section>
+<section class="slide ">
+
+<div class="tag">2 · Por qué funciona</div>
+<h2>Principio de localidad</h2>
+<div class="row">
+<div class="col card"><h3>⏱ Temporal</h3><p>Si usé un dato, es probable que lo vuelva a usar <b>pronto</b>.</p><p class="mu">Ej.: el contador de un bucle.</p></div>
+<div class="col card"><h3>📍 Espacial</h3><p>Si usé una dirección, es probable que use las <b>vecinas</b>.</p><p class="mu">Ej.: instrucciones seguidas, un arreglo.</p></div>
+</div>
+<div class="card"><p>Por eso la caché no trae 1 byte: trae una <span class="hl">línea</span> completa (en LCA, <b>8 bytes</b>).</p></div>
+
+</section>
+<section class="slide ">
+
+<div class="tag">3 · L1 vs L2</div>
+<h2>Dos niveles</h2>
+<table>
+<tr><th></th><th>L1</th><th>L2</th></tr>
+<tr><td>Ubicación</td><td>Pegada al núcleo, dividida: <b>L1I</b> (instrucciones) y <b>L1D</b> (datos)</td><td>Unificada (instrucciones + datos)</td></tr>
+<tr><td>CPU real</td><td>32–64 KB · ~4 ciclos</td><td>256 KB–2 MB · ~12 ciclos</td></tr>
+<tr><td>Simulador LCA</td><td>L1I 8 B y L1D 8 B · 1 línea c/u</td><td>32 B · 4 líneas</td></tr>
+<tr><td>Se consulta</td><td>Siempre, primero</td><td>Solo si L1 falla</td></tr>
+</table>
+<p class="mu">Separar L1I y L1D permite buscar una instrucción y leer un dato al mismo tiempo.</p>
+
+</section>
+<section class="slide ">
+
+<div class="tag">4 · Hit y miss</div>
+<h2>¿Está o no está?</h2>
+<div class="steps">
+<div class="step"><b>CPU</b>pide dirección física (PA)</div><span class="arrow">→</span>
+<div class="step"><b>L1</b><span class="pill g">HIT</span> devuelve el byte<br><span class="pill r">MISS</span> pregunta a L2</div><span class="arrow">→</span>
+<div class="step"><b>L2</b><span class="pill g">HIT</span> copia la línea a L1<br><span class="pill r">MISS</span> va a RAM</div><span class="arrow">→</span>
+<div class="step"><b>RAM</b>envía la línea de 8 B (8 ciclos <span class="mono">FILL</span>) a L2 y L1</div>
+</div>
+<div class="row">
+<div class="col card"><h3>Escrituras en LCA</h3><p><b>Write-through:</b> se escribe en caché <i>y</i> en RAM.<br><b>Write-allocate:</b> si falla, primero trae la línea.</p></div>
+<div class="col card"><h3>Un hit</h3><p>No genera ciclo en el bus externo: queda en <span class="pill z">High-Z</span>.</p></div>
+</div>
+
+</section>
+<section class="slide ">
+
+<div class="tag">5 · Mapeo directo</div>
+<h2>¿En qué casilla va cada dirección?</h2>
+<div class="formula">línea = PA ÷ 8 &nbsp;·&nbsp; índice = línea mod nº_líneas &nbsp;·&nbsp; etiqueta = línea ÷ nº_líneas</div>
+<div class="row">
+<div class="col card"><h3>Ejemplo: PA = 6Dh (109)</h3>
+<p>línea = 109 ÷ 8 = <b>13</b></p>
+<p>En L2 (4 líneas): índice = 13 mod 4 = <b>1</b>, etiqueta = <b>3</b></p>
+<p>byte dentro de la línea = 109 mod 8 = <b>5</b></p></div>
+<div class="col card"><h3>Conflicto</h3><p>Dos direcciones con el mismo índice y distinta etiqueta se <span class="hl">pisan</span>: la nueva sobrescribe a la vieja.</p><p class="mu">Ej.: datos 00h, 20h, 00h → 3 misses en L2.</p></div>
+</div>
+
+</section>
+<section class="slide ">
+
+<div class="tag">6 · En el simulador LCA</div>
+<h2>Traza real: fetch de 40h a 43h</h2>
+<div class="row">
+<div class="col">
+<table>
+<tr><th>Acceso</th><th>L1I</th><th>L2</th><th>RAM</th></tr>
+<tr><td class="mono">fetch 40h</td><td><span class="pill r">MISS</span></td><td><span class="pill r">MISS</span></td><td>8 ciclos FILL</td></tr>
+<tr><td class="mono">fetch 41h</td><td><span class="pill g">HIT</span></td><td>—</td><td>—</td></tr>
+<tr><td class="mono">fetch 42h</td><td><span class="pill g">HIT</span></td><td>—</td><td>—</td></tr>
+<tr><td class="mono">fetch 43h</td><td><span class="pill g">HIT</span></td><td>—</td><td>—</td></tr>
+</table>
+</div>
+<div class="col center card"><p class="big">L1I: <b>3 hit / 1 miss</b></p><p class="big hl" style="font-size:54px">75 %</p><p class="mu">tasa de acierto, gracias a la localidad espacial</p></div>
+</div>
+
+</section>
+<section class="slide ">
+
+<div class="tag">7 · ¿Cuánto se gana?</div>
+<h2>Tiempo medio de acceso</h2>
+<div class="formula">T = t<sub>L1</sub> + m<sub>L1</sub> × ( t<sub>L2</sub> + m<sub>L2</sub> × t<sub>RAM</sub> )</div>
+<div class="row">
+<div class="col card"><h3>Ejemplo</h3><p>t<sub>L1</sub> = 1, t<sub>L2</sub> = 10, t<sub>RAM</sub> = 100 ciclos<br>fallos: L1 10 %, L2 20 %</p>
+<p class="big">T = 1 + 0,1 × (10 + 0,2 × 100) = <span class="hl">4 ciclos</span></p></div>
+<div class="col center card"><p class="big">Sin caché: <b>100</b> ciclos</p><p class="big">Con L1 + L2: <span class="hl">4</span> ciclos</p><p class="hl" style="font-size:48px;font-weight:800">25× más rápido</p></div>
+</div>
+
+</section>
+<section class="slide ">
+
+<div class="tag">Resumen</div>
+<h2>En 4 ideas</h2>
+<ul>
+<li>La caché guarda <b>copias</b> pequeñas y rápidas de la RAM, por <b>localidad</b>.</li>
+<li><b>L1</b> (dividida I/D) se consulta primero; <b>L2</b> (unificada) solo si L1 falla.</li>
+<li><span class="pill g">HIT</span> rápido · <span class="pill r">MISS</span> trae una línea completa desde abajo.</li>
+<li>Mapeo directo: <span class="mono">índice</span> elige la casilla, <span class="mono">etiqueta</span> confirma el dueño.</li>
+</ul>
+
+</section>
+</div>
+<div id="bar"></div>
+<div id="notes"></div>
+<div id="help">← → / clic: navegar · F: pantalla completa</div>
+<script>
+const S=[...document.querySelectorAll('.slide')],bar=document.getElementById('bar'),nt=document.getElementById('notes'),st=document.getElementById('stage');let i=0;
+S.forEach((s,k)=>{const f=document.createElement('div');f.className='foot';f.innerHTML='<span>Caché L1 y L2 — Simulador LCA</span><span>'+(k+1)+' / '+S.length+'</span>';s.appendChild(f)});
+function go(n){i=Math.max(0,Math.min(S.length-1,n));S.forEach((s,k)=>s.classList.toggle('on',k===i));bar.style.width=((i+1)/S.length*100)+'%';location.hash=i+1}
+function fit(){const k=Math.min(innerWidth/1280,innerHeight/720)*.98;st.style.transform='translate(-50%,-50%) scale('+k+')'}
+addEventListener('resize',fit);fit();
+addEventListener('keydown',e=>{if(['ArrowRight','PageDown',' ','Enter'].includes(e.key))go(i+1);else if(['ArrowLeft','PageUp','Backspace'].includes(e.key))go(i-1);else if(e.key==='Home')go(0);else if(e.key==='End')go(S.length-1);else if(e.key.toLowerCase()==='f'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}});
+addEventListener('click',e=>{e.clientX>innerWidth/3?go(i+1):go(i-1)});
+go((parseInt(location.hash.slice(1))||1)-1);
+</script>
+</body>
+</html>

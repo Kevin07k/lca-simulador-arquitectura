@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buses, tri-estado y micro-palabra</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--line:#334155;--tx:#e2e8f0;--mu:#94a3b8;--ac:#22c55e;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444;--cy:#38bdf8;--pu:#a78bfa}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#020617;color:var(--tx);font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow:hidden}
+#stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:center;transform:translate(-50%,-50%)}
+.slide{position:absolute;inset:0;background:radial-gradient(1200px 600px at 85% 0%,color-mix(in srgb,var(--ac) 14%,transparent),transparent 60%),var(--bg);border-radius:14px;padding:56px 72px;display:none;flex-direction:column;gap:22px;box-shadow:0 20px 60px #0008}
+.slide.on{display:flex;animation:in .35s ease}
+@keyframes in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.tag{font-size:15px;letter-spacing:.18em;text-transform:uppercase;color:var(--ac);font-weight:700}
+h1{font-size:64px;line-height:1.05;font-weight:800}
+h2{font-size:42px;font-weight:800}
+h3{font-size:24px;color:var(--ac);margin-bottom:8px}
+p,li{font-size:25px;line-height:1.45;color:var(--tx)}
+.mu{color:var(--mu)}
+ul{padding-left:28px;display:flex;flex-direction:column;gap:10px}
+li::marker{color:var(--ac)}
+b,strong{color:#fff}
+.hl{color:var(--ac);font-weight:700}
+.row{display:flex;gap:28px;align-items:stretch;flex:1;min-height:0}
+.col{flex:1;display:flex;flex-direction:column;gap:14px;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 24px}
+.big{font-size:30px}
+.center{align-items:center;justify-content:center;text-align:center}
+table{border-collapse:collapse;width:100%;font-size:22px}
+th,td{border-bottom:1px solid var(--line);padding:9px 12px;text-align:left}
+th{color:var(--ac);font-weight:700}
+code,.mono{font-family:Consolas,"Cascadia Code",monospace}
+pre{background:#0b1222;border:1px solid var(--line);border-radius:12px;padding:20px 24px;font-size:22px;line-height:1.5;overflow:hidden}
+.k{color:#f472b6}.f{color:#38bdf8}.s{color:#a3e635}.c{color:#64748b}.n{color:#fbbf24}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:16px;font-weight:700;margin:3px}
+.g{background:#14532d;color:#86efac}.a{background:#78350f;color:#fcd34d}.cy{background:#0c4a6e;color:#7dd3fc}.r{background:#7f1d1d;color:#fca5a5}.z{background:#334155;color:#94a3b8}.p{background:#4c1d95;color:#ddd6fe}
+.formula{font-size:30px;text-align:center;padding:18px;background:#0b1222;border-radius:12px;border:1px solid var(--line);font-family:Cambria,"Times New Roman",serif}
+svg text{font-family:"Segoe UI",system-ui,sans-serif}
+.foot{position:absolute;left:72px;right:72px;bottom:22px;display:flex;justify-content:space-between;font-size:15px;color:var(--mu)}
+#bar{position:fixed;left:0;bottom:0;height:4px;background:var(--ac);transition:width .3s}
+#notes{position:fixed;left:0;right:0;bottom:4px;background:#000d;color:#fde68a;font-size:18px;padding:12px 20px;display:none;line-height:1.4}
+#notes.on{display:block}
+#help{position:fixed;right:14px;top:10px;font-size:13px;color:#475569}
+.cover{justify-content:center}
+.cover h1{font-size:76px}
+.cover .sub{font-size:28px;color:var(--mu);max-width:900px}
+.steps{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.step{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;font-size:21px;flex:1;min-width:150px}
+.step b{display:block;color:var(--ac);font-size:16px;letter-spacing:.08em}
+.arrow{color:var(--ac);font-size:30px;font-weight:800}
+</style>
+</head>
+<body>
+<div id="stage">
+<section class="slide cover">
+
+<div class="tag">Arquitectura de computadoras · Simulador LCA</div>
+<h1>Buses, tri-estado<br>y micro-palabra</h1>
+<p class="sub">Cómo viajan los datos dentro de la CPU y quién decide, en cada ciclo de reloj, quién habla y quién escucha.</p>
+
+</section>
+<section class="slide ">
+
+<div class="tag">1 · El bus</div>
+<h2>Un bus = cables compartidos</h2>
+<div class="row">
+<div class="col">
+<ul>
+<li><b>Bus de datos:</b> lleva el valor (8 bits en LCA).</li>
+<li><b>Bus de direcciones:</b> dice <i>dónde</i> leer o escribir.</li>
+<li><b>Bus de control:</b> señales como <span class="mono">R</span>, <span class="mono">W</span>, <span class="mono">IO</span>.</li>
+<li>LCA tiene un <span class="hl">bus interno</span> (registros, ALU) y uno <span class="hl">externo</span> (RAM, teclado, LCD).</li>
+</ul>
+</div>
+<div class="col center">
+<svg viewBox="0 0 520 330" width="520">
+<rect x="20" y="150" width="480" height="26" rx="6" fill="var(--ac)" opacity=".85"/>
+<text x="260" y="169" text-anchor="middle" fill="#0f172a" font-weight="800" font-size="16">BUS (8 bits)</text>
+<g font-size="17" font-weight="700" text-anchor="middle" fill="#e2e8f0">
+<rect x="30" y="40" width="100" height="60" rx="10" fill="#1e293b" stroke="#334155"/><text x="80" y="76">PC</text>
+<rect x="150" y="40" width="100" height="60" rx="10" fill="#1e293b" stroke="#334155"/><text x="200" y="76">AX</text>
+<rect x="270" y="40" width="100" height="60" rx="10" fill="#1e293b" stroke="#334155"/><text x="320" y="76">ALU</text>
+<rect x="390" y="40" width="100" height="60" rx="10" fill="#1e293b" stroke="#334155"/><text x="440" y="76">MDR</text>
+<rect x="90" y="226" width="110" height="60" rx="10" fill="#1e293b" stroke="#334155"/><text x="145" y="262">MAR</text>
+<rect x="320" y="226" width="110" height="60" rx="10" fill="#1e293b" stroke="#334155"/><text x="375" y="262">IR</text>
+</g>
+<g stroke="#94a3b8" stroke-width="3"><line x1="80" y1="100" x2="80" y2="150"/><line x1="200" y1="100" x2="200" y2="150"/><line x1="320" y1="100" x2="320" y2="150"/><line x1="440" y1="100" x2="440" y2="150"/><line x1="145" y1="176" x2="145" y2="226"/><line x1="375" y1="176" x2="375" y2="226"/></g>
+</svg>
+<p class="mu">Todos conectados al mismo cable</p>
+</div>
+</div>
+
+</section>
+<section class="slide ">
+
+<div class="tag">2 · El problema</div>
+<h2>¿Qué pasa si dos hablan a la vez?</h2>
+<div class="row">
+<div class="col">
+<div class="card"><h3>Un cable solo puede tener un valor</h3><p>Si <b>AX</b> pone <span class="mono">1</span> y la <b>ALU</b> pone <span class="mono">0</span> en el mismo hilo, hay un cortocircuito: el valor es basura.</p></div>
+<div class="card" style="border-color:var(--bad)"><h3 style="color:var(--bad)">Contención de bus</h3><p>En el simulador, con 2 emisores el motor registra <span class="pill r mono">BUS_CONTENTION</span> y <b>no</b> escribe en RAM.</p></div>
+</div>
+<div class="col center">
+<svg viewBox="0 0 420 260" width="420">
+<rect x="20" y="20" width="120" height="60" rx="10" fill="#1e293b" stroke="#22c55e" stroke-width="2"/><text x="80" y="56" text-anchor="middle" fill="#e2e8f0" font-size="18" font-weight="700">AX → 1</text>
+<rect x="280" y="20" width="120" height="60" rx="10" fill="#1e293b" stroke="#ef4444" stroke-width="2"/><text x="340" y="56" text-anchor="middle" fill="#e2e8f0" font-size="18" font-weight="700">ALU → 0</text>
+<line x1="80" y1="80" x2="80" y2="170" stroke="#22c55e" stroke-width="4"/><line x1="340" y1="80" x2="340" y2="170" stroke="#ef4444" stroke-width="4"/>
+<rect x="20" y="160" width="380" height="22" rx="6" fill="#7f1d1d"/>
+<text x="210" y="176" text-anchor="middle" fill="#fca5a5" font-size="15" font-weight="800">¿1 o 0? ⚡</text>
+<text x="210" y="230" text-anchor="middle" fill="#94a3b8" font-size="17">Solución: desconectar a los que no hablan</text>
+</svg>
+</div>
+</div>
+
+</section>
+<section class="slide ">
+
+<div class="tag">3 · Buffer tri-estado</div>
+<h2>Tres estados: 0, 1 y <span class="hl">Z</span></h2>
+<div class="row">
+<div class="col center">
+<svg viewBox="0 0 420 240" width="420">
+<line x1="20" y1="110" x2="140" y2="110" stroke="#94a3b8" stroke-width="4"/>
+<polygon points="140,60 140,160 240,110" fill="#1e293b" stroke="var(--ac)" stroke-width="4"/>
+<line x1="240" y1="110" x2="380" y2="110" stroke="#94a3b8" stroke-width="4"/>
+<line x1="190" y1="210" x2="190" y2="136" stroke="#38bdf8" stroke-width="4"/>
+<text x="30" y="96" fill="#e2e8f0" font-size="20" font-weight="700">Entrada A</text>
+<text x="290" y="96" fill="#e2e8f0" font-size="20" font-weight="700">Al bus</text>
+<text x="190" y="232" text-anchor="middle" fill="#38bdf8" font-size="20" font-weight="700">Enable (En)</text>
+</svg>
+</div>
+<div class="col">
+<table><tr><th>En</th><th>A</th><th>Salida</th></tr>
+<tr><td class="mono">1</td><td class="mono">0</td><td class="mono">0</td></tr>
+<tr><td class="mono">1</td><td class="mono">1</td><td class="mono">1</td></tr>
+<tr><td class="mono">0</td><td class="mono">x</td><td><span class="pill z">Z · alta impedancia</span></td></tr></table>
+<p><b>Z (High-Z)</b> = el dispositivo queda <span class="hl">desconectado</span>, como un interruptor abierto.</p>
+</div>
+</div>
+
+</section>
+<section class="slide ">
+
+<div class="tag">4 · La regla de oro</div>
+<h2>Un solo emisor por ciclo</h2>
+<div class="row">
+<div class="col">
+<ul>
+<li>Cada dispositivo tiene su buffer: <span class="mono">En_PC, En_AX, En_ALU, En_MEM…</span></li>
+<li>Como máximo <b>un</b> <span class="mono">En_*</span> = 1 → los demás en <span class="pill z">High-Z</span>.</li>
+<li>Los receptores usan <span class="mono">Ld_*</span> (load): capturan el bus en el <b>flanco de reloj</b>.</li>
+<li>Muchos pueden escuchar; <span class="hl">solo uno habla</span>.</li>
+</ul>
+</div>
+<div class="col center">
+<div class="card" style="width:100%">
+<p class="mono" style="font-size:22px">En_AX <span class="pill g">1</span> conduce</p>
+<p class="mono" style="font-size:22px">En_PC <span class="pill z">Z</span> &nbsp;En_ALU <span class="pill z">Z</span></p>
+<p class="mono" style="font-size:22px">En_MEM <span class="pill z">Z</span> &nbsp;En_IR <span class="pill z">Z</span></p>
+<p class="mono" style="font-size:22px;margin-top:10px">Ld_A <span class="pill a">1</span> escucha</p>
+</div>
+<p class="mu">LCA lo verifica en cada micro-paso (<span class="mono">MicroCheckRules</span>)</p>
+</div>
+</div>
+
+</section>
+<section class="slide ">
+
+<div class="tag">5 · Micro-palabra</div>
+<h2>25 bits que controlan todo</h2>
+<p>En cada <b>micro-paso</b> (T1, T2, …) la unidad de control emite una palabra con todas las señales:</p>
+<div class="card"><h3>ENABLE · 10 bits — quién habla</h3><span class="pill g mono">En_PC</span><span class="pill z mono">En_MDR</span><span class="pill z mono">En_IR</span><span class="pill z mono">En_AX</span><span class="pill z mono">En_BX</span><span class="pill z mono">En_CX</span><span class="pill z mono">En_DX</span><span class="pill z mono">En_ALU</span><span class="pill z mono">En_MEM</span><span class="pill z mono">En_KBD</span></div>
+<div class="card"><h3>LOAD · 11 bits — quién escucha</h3><span class="pill z mono">Ld_PC</span><span class="pill a mono">Ld_MAR</span><span class="pill z mono">Ld_MDR</span><span class="pill z mono">Ld_IR</span><span class="pill z mono">Ld_AX</span><span class="pill z mono">Ld_BX</span><span class="pill z mono">Ld_CX</span><span class="pill z mono">Ld_DX</span><span class="pill z mono">Ld_A</span><span class="pill z mono">Ld_FLG</span><span class="pill z mono">Ld_LCD</span></div>
+<div class="card"><h3>CONTROL · 4 bits — memoria y E/S</h3><span class="pill z mono">Mem_R</span><span class="pill z mono">Mem_W</span><span class="pill z mono">IO</span><span class="pill z mono">Inc_PC</span></div>
+
+</section>
+<section class="slide ">
+
+<div class="tag">6 · Ejemplo: fetch (búsqueda)</div>
+<h2>Traer una instrucción = 4 micro-pasos</h2>
+<div class="steps">
+<div class="step"><b>T1</b><span class="pill g mono">En_PC</span><span class="pill a mono">Ld_MAR</span><br><span class="mu">dirección → MAR</span></div><span class="arrow">→</span>
+<div class="step"><b>T2</b><span class="pill cy mono">Mem_R</span><span class="pill g mono">En_MEM</span><span class="pill a mono">Ld_MDR</span><br><span class="mu">memoria → MDR</span></div><span class="arrow">→</span>
+<div class="step"><b>T3</b><span class="pill g mono">En_MDR</span><span class="pill a mono">Ld_IR</span><br><span class="mu">MDR → IR</span></div><span class="arrow">→</span>
+<div class="step"><b>T4</b><span class="pill z">sin señales</span><br><span class="mu">decodificar · bus en Z</span></div>
+</div>
+<div class="card"><h3>Luego, por ejemplo <span class="mono">ADD AX,CX</span></h3>
+<p><b>T5</b> <span class="pill g mono">En_AX</span><span class="pill a mono">Ld_A</span> &nbsp; <b>T6</b> <span class="pill g mono">En_ALU</span><span class="pill a mono">Ld_AX</span><span class="pill a mono">Ld_FLG</span><span class="pill p mono">ADD</span> &nbsp; <b>+</b> <span class="pill a mono">Ld_PC</span><span class="pill cy mono">Inc_PC</span></p>
+</div>
+
+</section>
+<section class="slide ">
+
+<div class="tag">7 · En el simulador LCA</div>
+<h2>Bloque MICRO-PALABRA</h2>
+<div class="row">
+<div class="col">
+<ul>
+<li>Cargar un programa y pulsar <b>PASO</b>.</li>
+<li><b>MICRO-PASO ▶ / ◀</b> recorre T1…Tn; <b>ANIMAR</b> los avanza solo.</li>
+<li>Colores: <span class="pill g">conduce</span><span class="pill a">recibe</span><span class="pill cy">control</span><span class="pill p">ALU</span><span class="pill z">High-Z</span></li>
+<li>Prueba <span class="mono">VerificarMicropalabraP05B</span>: regla de un emisor en todos los demos.</li>
+</ul>
+</div>
+</div>
+
+</section>
+<section class="slide ">
+
+<div class="tag">Resumen</div>
+<h2>En 3 ideas</h2>
+<div class="steps" style="flex:1">
+<div class="step" style="height:100%"><b>BUS</b><p>Cables compartidos por todos los dispositivos.</p></div>
+<div class="step" style="height:100%"><b>TRI-ESTADO</b><p>0, 1 o <span class="hl">Z</span>: permite desconectar a quien no habla. Un solo emisor por ciclo.</p></div>
+<div class="step" style="height:100%"><b>MICRO-PALABRA</b><p>25 bits por micro-paso que dicen quién habla (<span class="mono">En</span>), quién escucha (<span class="mono">Ld</span>) y qué hace la memoria.</p></div>
+</div>
+
+</section>
+</div>
+<div id="bar"></div>
+<div id="notes"></div>
+<div id="help">← → / clic: navegar · F: pantalla completa</div>
+<script>
+const S=[...document.querySelectorAll('.slide')],bar=document.getElementById('bar'),nt=document.getElementById('notes'),st=document.getElementById('stage');let i=0;
+S.forEach((s,k)=>{const f=document.createElement('div');f.className='foot';f.innerHTML='<span>Buses · tri-estado · micro-palabra — Simulador LCA</span><span>'+(k+1)+' / '+S.length+'</span>';s.appendChild(f)});
+function go(n){i=Math.max(0,Math.min(S.length-1,n));S.forEach((s,k)=>s.classList.toggle('on',k===i));bar.style.width=((i+1)/S.length*100)+'%';location.hash=i+1}
+function fit(){const k=Math.min(innerWidth/1280,innerHeight/720)*.98;st.style.transform='translate(-50%,-50%) scale('+k+')'}
+addEventListener('resize',fit);fit();
+addEventListener('keydown',e=>{if(['ArrowRight','PageDown',' ','Enter'].includes(e.key))go(i+1);else if(['ArrowLeft','PageUp','Backspace'].includes(e.key))go(i-1);else if(e.key==='Home')go(0);else if(e.key==='End')go(S.length-1);else if(e.key.toLowerCase()==='f'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}});
+addEventListener('click',e=>{e.clientX>innerWidth/3?go(i+1):go(i-1)});
+go((parseInt(location.hash.slice(1))||1)-1);
+</script>
+</body>
+</html>
