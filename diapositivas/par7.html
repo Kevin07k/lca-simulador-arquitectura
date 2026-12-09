@@ -4,6 +4,7 @@
 <body>
 <script src="deck.js"></script>
 <script src="guiones.js"></script>
+<script src="botones.js"></script>
 <script>
 (function () {
 const { cover, flips, $, $$, el } = Deck;
@@ -125,6 +126,8 @@ Deck.start({
   ],
   practica: [
     cover({ kicker: 'Par 7 · Video práctico', title: 'Kanban y Gitflow en nuestro repositorio', sub: 'GitHub Projects, ramas, Pull Requests y merge', notes: 'Ten abiertas las pestañas del tablero y del repositorio antes de grabar.' }),
+    Deck.botones('par7', 'barra'),
+    Deck.botones('par7', 'vista'),
     { title: 'Kanban y Gitflow en el simulador', notes: 'Hoja 7 Kanban y Git del libro. El límite WIP del simulador es 3.',
       html: `<div class="col"><div class="panel" data-step="1"><p class="big">1. Hoja <b>7 Kanban y Git</b> → <b>REINICIAR TABLERO</b>: ocho tarjetas en Backlog</p></div>
         <div class="panel" data-step="2"><p class="big">2. Clic en tres tarjetas → <b>In Progress</b>; la cuarta muestra <b>LIMITE WIP</b></p></div>

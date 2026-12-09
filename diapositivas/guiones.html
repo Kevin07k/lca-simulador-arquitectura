@@ -9,6 +9,7 @@
   table{width:100%;border-collapse:collapse}td{vertical-align:top;padding:8px 10px;border-bottom:1px solid #1e293b}
   td.n{color:#64748b;width:28px}td.t{color:#7dd3fc;width:200px;font-weight:600}td.a{color:#facc15;width:260px;font-size:14px}
   td.v{font-size:17px;line-height:1.5}.tip{color:#94a3b8}
+  h4{color:#facc15;margin:18px 0 4px}img.foto{width:100%;border:1px solid #334155;border-radius:8px;margin:8px 0}
   @media print{body{background:#fff;color:#000}h1,h3,td.t{color:#0369a1}h2{color:#000;page-break-before:always}td.a{color:#92400e}nav,.tip{display:none}}
 </style>
 </head>
@@ -19,6 +20,7 @@
   <nav id="nav"></nav>
   <div id="out"></div>
 <script src="guiones.js"></script>
+<script src="botones.js"></script>
 <script>
   const out = document.getElementById('out'), nav = document.getElementById('nav');
   const words = s => s.split(/\s+/).length;
@@ -30,7 +32,19 @@
       <h3>Video 1 · Teoría (${id}-dron.html) · voz ~${mmss(tw / 140)} min · máximo 5 min</h3>
       <table>${g.teoria.map((c, i) => `<tr><td class="n">${i + 1}</td><td class="t">${c.t}</td><td class="v">${c.v}</td></tr>`).join('')}</table>
       <h3>Video 2 · Práctica (Excel LCA) · voz ~${mmss(pw / 140)} min · máximo 5 min con los clics</h3>
-      <table>${g.practica.map((c, i) => `<tr><td class="n">${i + 1}</td><td class="t">${c.t}</td><td class="a">${c.a}</td><td class="v">${c.v}</td></tr>`).join('')}</table>`);
+      <table>${g.practica.map((c, i) => `<tr><td class="n">${i + 1}</td><td class="t">${c.t}</td><td class="a">${c.a}</td><td class="v">${c.v}</td></tr>`).join('')}</table>
+      ${botonesHtml(id)}`);
+  }
+  /* Botones de la hoja (botones.js): dónde pulsar y qué decir; las mismas fotos de las diapositivas. */
+  function botonesHtml(id) {
+    const D = (window.BOTONES || {})[id];
+    if (!D) return '';
+    const tabla = (titulo, list) => `<h4>${titulo}</h4><table>${list.map((x, i) =>
+      `<tr><td class="n">${i + 1}</td><td class="t">${x.b}</td><td class="a">${x.hace}</td><td class="v">${x.di}</td></tr>`).join('')}</table>`;
+    return `<h3>Fotos y botones del video práctico · ${D.hoja}</h3>
+      <img class="foto" src="${D.img}" alt="${D.hoja}">
+      <p class="tip">Las mismas fotos aparecen en las diapositivas del video práctico (${id}.html#practica), con cada botón señalado.</p>
+      ${tabla('Dónde pulsar (barra de botones)', D.barra)}${tabla('Qué señalar en la hoja', D.vista)}`;
   }
 </script>
 </body>

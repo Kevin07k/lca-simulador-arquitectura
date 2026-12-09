@@ -333,5 +333,40 @@
     })();
   }
 
-  window.Deck = { start, scene, cover, flips, el, $, $$, hex };
+  /* Captura de una hoja de Excel con los botones numerados: cada flecha (→) resalta uno y muestra qué hace y qué decir.
+     Los datos están en botones.js (window.BOTONES). */
+  function botones(par, parte) {
+    const D = (window.BOTONES || {})[par], list = D && D[parte];
+    const nombre = parte === 'barra' ? 'Dónde pulsar' : 'Qué señalar';
+    if (!list) return { title: nombre, html: '<div class="panel"><p class="big">Falta botones.js</p></div>', notes: '' };
+    return {
+      title: `${nombre} · ${D.hoja}`,
+      notes: list.map((x, i) => `${i + 1}. ${x.b}: ${x.di}`).join('<br>'),
+      init(host) {
+        const pct = (v, t) => (100 * v / t).toFixed(3) + '%';
+        host.innerHTML = `<div class="shotrow"><div class="shotbox"><img src="${D.img}" alt="${D.hoja}">${list.map((x, i) =>
+          `<div class="pin" style="left:${pct(x.r[0], D.w)};top:${pct(x.r[1], D.h)};width:${pct(x.r[2], D.w)};height:${pct(x.r[3], D.h)}"><b>${i + 1}</b></div>`).join('')}</div>
+          <div class="shotside"><ol class="shotlist">${list.map((x, i) => `<li><span>${i + 1}</span>${x.b}</li>`).join('')}</ol>
+          <div class="panel shotcard"></div></div></div>`;
+        const pins = $$('.pin', host), items = $$('.shotlist li', host), card = $('.shotcard', host);
+        let i = -1;
+        const draw = () => {
+          pins.forEach((p, k) => p.classList.toggle('act', k === i));
+          items.forEach((p, k) => p.classList.toggle('act', k === i));
+          const x = list[i];
+          card.innerHTML = x
+            ? `<h3>${i + 1}. ${x.b}</h3><p><b class="lbl">Qué hace</b> ${x.hace}</p><p class="say2"><b class="lbl">Qué decir</b> “${x.di}”</p>`
+            : `<p class="big">${list.length} ${parte === 'barra' ? 'botones' : 'zonas'}. Pulsa <b>→</b> para ir uno por uno.</p>`;
+        };
+        draw();
+        return {
+          enter() { i = -1; draw(); },
+          next() { if (i >= list.length - 1) return false; i++; draw(); return true; },
+          prev() { if (i < 0) return false; i--; draw(); return true; }
+        };
+      }
+    };
+  }
+
+  window.Deck = { start, scene, cover, flips, botones, el, $, $$, hex };
 })();

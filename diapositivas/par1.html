@@ -4,6 +4,7 @@
 <body>
 <script src="deck.js"></script>
 <script src="guiones.js"></script>
+<script src="botones.js"></script>
 <script>
 (function () {
 const { cover, flips, hex, $, $$, el } = Deck;
@@ -203,6 +204,8 @@ Deck.start({
   ],
   practica: [
     cover({ kicker: 'Par 1 · Video práctico', title: 'Una instrucción aritmética paso a paso', sub: 'PC, IR, ALU y registros en el simulador LCA', notes: 'Presenta el objetivo y cambia a Excel después de la siguiente diapositiva.' }),
+    Deck.botones('par1', 'barra'),
+    Deck.botones('par1', 'vista'),
     { title: 'Guion en Excel', notes: 'Haz cada punto en workbook/LCA.xlsm.',
       html: `<div class="col"><div class="panel" data-step="1"><p class="big">1. Abrir <code>workbook/LCA.xlsm</code> → <b>Habilitar contenido</b> → hoja <b>1 Procesador</b></p></div>
         <div class="panel" data-step="2"><p class="big">2. <b>CARGAR EJEMPLO</b> (EJEMPLO SUMA, PC = 000h)</p></div>
