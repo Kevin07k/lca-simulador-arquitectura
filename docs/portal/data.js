@@ -35,13 +35,13 @@ window.LCA_DATA = {
   slides: "",
 
   videoPairs: [
-    { title: { es: "Von Neumann y ciclo de instrucción", en: "Von Neumann and the instruction cycle" }, theory: "", practice: "" },
+    { title: { es: "Von Neumann y ciclo de instrucción", en: "Von Neumann and the instruction cycle" }, theory: "https://youtu.be/_Qsci13M-MI", practice: "https://youtu.be/yMlsqs5Fw4A" },
     { title: { es: "Buses y micro-palabra de control", en: "Buses and the control micro-word" }, theory: "https://www.youtube.com/watch?v=wuIhOxtbNrQ", practice: "" },
     { title: { es: "Memoria caché", en: "Cache memory" }, theory: "https://www.youtube.com/watch?v=01eq4bHYHac", practice: "" },
     { title: { es: "Memoria virtual", en: "Virtual memory" }, theory: "https://www.youtube.com/watch?v=Xmi1ISW5oKI", practice: "" },
-    { title: { es: "Teclado y LCD", en: "Keyboard and LCD" }, theory: "", practice: "" },
-    { title: { es: "Programas y CRUD", en: "Programs and CRUD" }, theory: "", practice: "" },
-    { title: { es: "Kanban y Gitflow", en: "Kanban and Gitflow" }, theory: "", practice: "" },
+    { title: { es: "Teclado y LCD", en: "Keyboard and LCD" }, theory: "https://youtu.be/JQq1Baq-0Wg", practice: "https://youtu.be/gwjwEsHKeaM" },
+    { title: { es: "Programas y CRUD", en: "Programs and CRUD" }, theory: "https://youtu.be/2Iuvk89MNxg", practice: "https://youtu.be/e-CqtMJ8NWA" },
+    { title: { es: "Kanban y Gitflow", en: "Kanban and Gitflow" }, theory: "https://youtu.be/eKpAmdQAUyo", practice: "https://youtu.be/HZ_joo0y5bw" },
     { title: { es: "Computación cuántica", en: "Quantum computing" }, theory: "https://www.youtube.com/watch?v=GBlwsTYV1_Y", practice: "" }
   ]
 };
