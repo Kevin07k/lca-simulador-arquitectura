@@ -21,14 +21,14 @@ window.LCA_DATA = {
       github: "Kevin07k",
       photo: "",
       role: { es: "Desarrollador (Dev) y QA", en: "Developer (Dev) and QA" },
-      bio: { es: "", en: "" }
+      bio: { es: "Estudiante de Ingeniería de Software en la UCB San Pablo, sede Santa Cruz. En el equipo LCA desarrolla y prueba el simulador de arquitectura de computadoras en Excel y VBA, y prepara las cápsulas de video del proyecto.", en: "Software Engineering student at UCB San Pablo, Santa Cruz campus. In team LCA he develops and tests the computer-architecture simulator in Excel and VBA, and prepares the project video capsules." }
     },
     {
       name: "Javier",
       github: "Javiertorricos",
       photo: "",
       role: { es: "Desarrollador (Dev) y QA", en: "Developer (Dev) and QA" },
-      bio: { es: "", en: "" }
+      bio: { es: "Estudiante de Ingeniería de Software en la UCB San Pablo, sede Santa Cruz. En el equipo LCA desarrolla y prueba el simulador de arquitectura de computadoras en Excel y VBA, y revisa el código y la documentación del proyecto.", en: "Software Engineering student at UCB San Pablo, Santa Cruz campus. In team LCA he develops and tests the computer-architecture simulator in Excel and VBA, and reviews the project code and documentation." }
     }
   ],
 
